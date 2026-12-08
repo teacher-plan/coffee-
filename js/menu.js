@@ -1,0 +1,184 @@
+// صفحة المنيو للزبائن: menu.html?table=5  أو  menu.html?type=car  أو  menu.html?type=takeaway
+const params = new URLSearchParams(location.search);
+const state = {
+  settings: {}, categories: [], items: [],
+  cart: JSON.parse(sessionStorage.getItem('cart') || '{}'), // { itemId: {qty, notes} }
+  type: params.get('table') ? 'dine_in' : (params.get('type') || ''),
+  table: params.get('table') || '',
+};
+
+function saveCart() { sessionStorage.setItem('cart', JSON.stringify(state.cart)); }
+function itemById(id) { return state.items.find(i => i.id == id); }
+
+async function init() {
+  const [s, c, i] = await Promise.all([
+    loadSettings(),
+    sb.from('categories').select('*').eq('active', true).order('sort_order'),
+    sb.from('menu_items').select('*').eq('active', true).order('sort_order'),
+  ]);
+  if (c.error || i.error) { document.getElementById('menuBox').innerHTML = '<div class="empty">تعذّر تحميل المنيو، تحقق من الاتصال</div>'; return; }
+  state.settings = s; state.categories = c.data; state.items = i.data;
+  // إزالة أصناف لم تعد موجودة من السلة
+  for (const id of Object.keys(state.cart)) if (!itemById(id) || !itemById(id).available) delete state.cart[id];
+  document.title = s.cafe_name + ' — المنيو';
+  document.getElementById('cafeName').textContent = s.cafe_name;
+  document.getElementById('closedMsg').classList.toggle('hidden', s.accepting_orders);
+  if (state.type === 'dine_in' && state.table) document.getElementById('svcBox').classList.remove('hidden');
+  renderWhere(); renderMenu(); renderCartBar(); showLastOrder();
+}
+
+function renderWhere() {
+  const el = document.getElementById('whereLabel');
+  el.textContent = state.type === 'dine_in' && state.table ? '🪑 طاولة رقم ' + state.table
+    : state.type === 'car' ? '🚗 الطلب من السيارة' : state.type === 'takeaway' ? '🥡 سفري' : '';
+  el.classList.toggle('hidden', !el.textContent);
+}
+
+function renderMenu() {
+  const box = document.getElementById('menuBox');
+  const groups = state.categories.map(c => ({ c, items: state.items.filter(i => i.category_id === c.id) })).filter(g => g.items.length);
+  const other = state.items.filter(i => !state.categories.some(c => c.id === i.category_id));
+  if (other.length) groups.push({ c: { id: 0, name: 'أخرى' }, items: other });
+  if (!groups.length) { box.innerHTML = '<div class="empty">لا توجد أصناف في المنيو بعد</div>'; return; }
+  document.getElementById('catTabs').innerHTML = groups.map((g, k) =>
+    `<button class="${k === 0 ? 'active' : ''}" onclick="jumpTo(${g.c.id}, this)">${esc(g.c.name)}</button>`).join('');
+  box.innerHTML = groups.map(g => `<section id="cat-${g.c.id}"><h2 class="section-title">${esc(g.c.name)}</h2>
+    <div class="items">${g.items.map(itemHTML).join('')}</div></section>`).join('');
+}
+
+function itemHTML(i) {
+  const q = state.cart[i.id]?.qty || 0;
+  const img = i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">` : '☕';
+  const ctl = !i.available ? '<span class="badge cancelled">نفد</span>'
+    : !state.settings.accepting_orders ? ''
+    : q ? `<div class="qty"><button onclick="changeQty(${i.id},-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty(${i.id},1)" aria-label="زيادة">+</button></div>`
+        : `<div class="qty"><button class="add" onclick="changeQty(${i.id},1)" aria-label="إضافة">+</button></div>`;
+  return `<div class="item ${i.available ? '' : 'off'}" id="item-${i.id}"><div class="thumb">${img}</div>
+    <div class="info"><div class="name">${esc(i.name)}</div>${i.description ? `<div class="desc">${esc(i.description)}</div>` : ''}
+    <div class="price num">${omr(i.price)}</div></div>${ctl}</div>`;
+}
+
+function jumpTo(id, btn) {
+  document.querySelectorAll('#catTabs button').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+  const el = document.getElementById('cat-' + id);
+  window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 60, behavior: 'smooth' });
+}
+
+function changeQty(id, d) {
+  const cur = state.cart[id] || { qty: 0, notes: '' };
+  cur.qty = Math.min(50, cur.qty + d);
+  if (cur.qty <= 0) delete state.cart[id]; else state.cart[id] = cur;
+  saveCart();
+  const el = document.getElementById('item-' + id);
+  if (el) el.outerHTML = itemHTML(itemById(id));
+  renderCartBar();
+  if (!document.getElementById('cartModal').classList.contains('hidden')) renderCart();
+}
+
+function cartSum() {
+  let count = 0, sub = 0;
+  for (const [id, l] of Object.entries(state.cart)) { const it = itemById(id); if (!it) continue; count += l.qty; sub += it.price * l.qty; }
+  const vat = Math.round(sub * (state.settings.vat_percent || 0) * 10) / 1000; // تقريب لأقرب بيسة
+  return { count, sub, vat, total: sub + vat };
+}
+
+function renderCartBar() {
+  const { count, total } = cartSum();
+  document.getElementById('cartBar').classList.toggle('hidden', count === 0);
+  document.getElementById('cartCount').textContent = count;
+  document.getElementById('cartTotal').textContent = omr(total);
+}
+
+function openCart() { renderCart(); document.getElementById('cartModal').classList.remove('hidden'); }
+function closeCart() { document.getElementById('cartModal').classList.add('hidden'); }
+
+function renderCart() {
+  const lines = Object.entries(state.cart).map(([id, l]) => {
+    const it = itemById(id);
+    return `<div class="cart-line"><div style="flex:1"><b>${esc(it.name)}</b><div class="muted small num">${omr(it.price * l.qty)}</div>
+      <input placeholder="ملاحظة على الصنف (اختياري)" maxlength="150" value="${esc(l.notes)}" oninput="setNote(${id}, this.value)"></div>
+      <div class="qty"><button onclick="changeQty(${id},-1)">−</button><span>${l.qty}</span><button class="add" onclick="changeQty(${id},1)">+</button></div></div>`;
+  }).join('');
+  document.getElementById('cartLines').innerHTML = lines || '<div class="empty">السلة فارغة</div>';
+  const { sub, vat, total } = cartSum();
+  document.getElementById('cartTotals').innerHTML =
+    (vat > 0 ? `<div><span>المجموع</span><span class="num">${omr(sub)}</span></div><div><span>ضريبة القيمة المضافة ${state.settings.vat_percent}%</span><span class="num">${omr(vat)}</span></div>` : '') +
+    `<div style="font-size:1.15rem"><b>الإجمالي</b><b class="num">${omr(total)}</b></div>`;
+  renderTypePick();
+  if (!Object.keys(state.cart).length) closeCart();
+}
+
+function setNote(id, v) { if (state.cart[id]) { state.cart[id].notes = v; saveCart(); } }
+
+function renderTypePick() {
+  const s = state.settings;
+  // إذا جاء الزبون من QR طاولة، نوع الطلب ثابت
+  const fixedTable = !!params.get('table');
+  const opts = [
+    ['dine_in', '🪑', 'طاولة', s.dine_in_enabled],
+    ['car', '🚗', 'سيارة', s.car_enabled],
+    ['takeaway', '🥡', 'سفري', s.takeaway_enabled],
+  ].filter(o => o[3] && (!fixedTable || o[0] === 'dine_in'));
+  if (!opts.some(o => o[0] === state.type)) state.type = opts[0]?.[0] || '';
+  document.getElementById('typePick').innerHTML = opts.map(o =>
+    `<button type="button" class="${state.type === o[0] ? 'active' : ''}" onclick="pickType('${o[0]}')"><span class="ic">${o[1]}</span>${o[2]}</button>`).join('');
+  const f = document.getElementById('typeFields');
+  const keep = id => document.getElementById(id)?.value || '';
+  if (state.type === 'dine_in') {
+    f.innerHTML = `<label for="tTable">رقم الطاولة</label><input id="tTable" inputmode="numeric" value="${esc(state.table || keep('tTable'))}" ${fixedTable ? 'readonly' : ''}>`;
+  } else if (state.type === 'car') {
+    const saved = JSON.parse(localStorage.getItem('car') || '{}');
+    f.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><label for="tPlate">رقم اللوحة *</label><input id="tPlate" maxlength="30" value="${esc(keep('tPlate') || saved.plate || '')}"></div>
+      <div style="flex:1"><label for="tColor">لون / نوع السيارة</label><input id="tColor" maxlength="30" value="${esc(keep('tColor') || saved.color || '')}" placeholder="مثال: أبيض لاندكروزر"></div></div>`;
+  } else f.innerHTML = '';
+  renderWhere();
+}
+
+function pickType(t) { state.type = t; renderTypePick(); }
+
+async function sendOrder() {
+  const btn = document.getElementById('sendBtn');
+  const items = Object.entries(state.cart).map(([id, l]) => ({ item_id: Number(id), qty: l.qty, notes: l.notes || null }));
+  if (!items.length) return toast('السلة فارغة', 'error');
+  const args = {
+    p_order_type: state.type, p_items: items,
+    p_customer_name: document.getElementById('cName').value,
+    p_customer_phone: document.getElementById('cPhone').value,
+    p_notes: document.getElementById('cNotes').value,
+  };
+  if (state.type === 'dine_in') {
+    args.p_table_label = document.getElementById('tTable').value.trim();
+    if (!args.p_table_label) return toast('أدخل رقم الطاولة', 'error');
+  } else if (state.type === 'car') {
+    args.p_car_plate = document.getElementById('tPlate').value.trim();
+    args.p_car_color = document.getElementById('tColor').value.trim();
+    if (!args.p_car_plate) return toast('أدخل رقم لوحة السيارة', 'error');
+    localStorage.setItem('car', JSON.stringify({ plate: args.p_car_plate, color: args.p_car_color }));
+  }
+  btn.disabled = true; btn.textContent = 'جارٍ الإرسال…';
+  const { data, error } = await sb.rpc('place_order', args);
+  btn.disabled = false; btn.textContent = 'إرسال الطلب';
+  if (error) return toast(errMsg(error), 'error');
+  const o = data[0];
+  state.cart = {}; saveCart();
+  const mine = JSON.parse(localStorage.getItem('myOrders') || '[]').filter(x => Date.now() - x.t < 12 * 3600e3);
+  mine.unshift({ id: o.order_id, no: o.order_no, t: Date.now() });
+  localStorage.setItem('myOrders', JSON.stringify(mine.slice(0, 5)));
+  location.href = 'track.html?id=' + o.order_id;
+}
+
+function showLastOrder() {
+  const mine = JSON.parse(localStorage.getItem('myOrders') || '[]').filter(x => Date.now() - x.t < 12 * 3600e3);
+  if (!mine.length) return;
+  const el = document.getElementById('lastOrder');
+  el.innerHTML = mine.slice(0, 2).map(m => `<a class="btn sm" style="color:#fff;border-color:rgba(255,255,255,.35)" href="track.html?id=${m.id}">📦 متابعة طلبي #${m.no}</a>`).join(' ');
+  el.classList.remove('hidden');
+}
+
+async function callService(type) {
+  const { error } = await sb.rpc('call_service', { p_table_label: state.table, p_type: type });
+  if (error) return toast(errMsg(error), 'error');
+  toast(type === 'waiter' ? 'تم إرسال النداء، سيأتيك النادل قريباً' : 'تم طلب الحساب', 'success');
+}
+
+init();
