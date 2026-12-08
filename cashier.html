@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b3f22">
+<title>شاشة الكاشير</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .board{display:grid;gap:14px;grid-template-columns:1fr}
+  @media(min-width:900px){.board{grid-template-columns:repeat(3,1fr)}}
+  .col h2{font-size:1rem;display:flex;align-items:center;gap:8px}
+  .col h2 .count{background:var(--brand);color:#fff;border-radius:999px;padding:0 9px;font-size:.85rem}
+  .col-body{display:flex;flex-direction:column;gap:10px;min-height:80px}
+  .order{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow);border-inline-start:5px solid var(--info)}
+  .order.preparing{border-inline-start-color:var(--warn)} .order.ready{border-inline-start-color:var(--ok)}
+  .order.flash{animation:flash 1s ease 3}
+  @keyframes flash{50%{background:var(--info-soft)}}
+  .order .head{display:flex;align-items:center;gap:8px}
+  .order .no{font-size:1.5rem;font-weight:800}
+  .order .where{font-weight:700;background:var(--brand-soft);color:var(--brand);padding:2px 10px;border-radius:8px}
+  .order ul{margin:8px 0;padding:0 18px 0 0}
+  .order li small{color:var(--muted)}
+  .late{color:var(--bad);font-weight:700}
+  .note{background:var(--warn-soft);border-radius:8px;padding:6px 10px;font-size:.9rem;margin:6px 0}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .svc-bar{display:flex;gap:8px;flex-wrap:wrap}
+  .svc-bar .btn{background:var(--bad-soft);border-color:#efc4c0;color:var(--bad);animation:flash 1.5s infinite}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .stat .v{font-size:1.2rem;font-weight:800}
+</style>
+</head>
+<body>
+<header class="topbar no-print"><div class="container">
+  <span class="brand" id="cafeName">الكاشير</span>
+  <span class="small" id="who"></span>
+  <span class="spacer"></span>
+  <button class="btn sm" id="soundBtn" onclick="enableSound()">🔔 تفعيل التنبيه الصوتي</button>
+  <a class="btn sm" href="menu.html?type=takeaway" target="_blank">＋ طلب جديد</a>
+  <button class="btn sm" onclick="openStock()">📦 توفر الأصناف</button>
+  <a class="btn sm hidden" id="adminLink" href="admin.html">لوحة الإدارة</a>
+  <button class="btn sm" onclick="signOut()">خروج</button>
+</div></header>
+
+<main class="container">
+  <div class="svc-bar" id="svcBar" style="margin-bottom:12px"></div>
+  <div class="row" style="margin-bottom:12px">
+    <div class="tabs" id="filterTabs">
+      <button class="active" data-f="all">الكل</button><button data-f="dine_in">🪑 طاولات</button>
+      <button data-f="car">🚗 سيارات</button><button data-f="takeaway">🥡 سفري</button>
+    </div>
+    <span class="spacer"></span><span class="small muted" id="liveState">● جارٍ الاتصال…</span>
+  </div>
+  <div class="board">
+    <section class="col"><h2>🆕 جديد <span class="count" id="c-new">0</span></h2><div class="col-body" id="col-new"></div></section>
+    <section class="col"><h2>⏳ قيد التحضير <span class="count" id="c-preparing">0</span></h2><div class="col-body" id="col-preparing"></div></section>
+    <section class="col"><h2>✅ جاهز للتسليم <span class="count" id="c-ready">0</span></h2><div class="col-body" id="col-ready"></div></section>
+  </div>
+
+  <div class="card" style="margin-top:20px">
+    <div class="row"><h2>صندوق اليوم</h2><span class="spacer"></span><span class="muted small" id="todayLabel"></span></div>
+    <div class="stats" id="cashStats"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>طلبات اليوم المنتهية</h2>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>النوع</th><th>الوقت</th><th>الإجمالي</th><th>الحالة</th><th>الدفع</th><th></th></tr></thead>
+    <tbody id="doneRows"></tbody></table></div>
+  </div>
+</main>
+
+<div class="modal-bg hidden" id="stockModal" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal"><div class="row"><h2>توفر الأصناف</h2><span class="spacer"></span>
+    <button class="btn sm" onclick="document.getElementById('stockModal').classList.add('hidden')">✕</button></div>
+    <p class="muted small">الصنف غير المتوفر يظهر للزبائن "نفد" ولا يمكن طلبه.</p>
+    <div id="stockList"></div></div>
+</div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/cashier.js"></script>
+</body>
+</html>

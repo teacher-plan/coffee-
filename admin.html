@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b3f22">
+<title>لوحة الإدارة</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .tile .k{color:var(--muted);font-size:.85rem;font-weight:600}
+  .tile .v{font-size:1.5rem;font-weight:800;margin-top:2px}
+  .tile.hero{background:var(--brand);border-color:var(--brand);color:#fff}
+  .tile.hero .k{color:rgba(255,255,255,.8)}
+  .chart{position:relative;height:220px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line);padding-top:24px}
+  .chart .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;cursor:default;min-width:6px}
+  .chart .bar span{display:block;background:var(--brand-2);border-radius:4px 4px 0 0;min-height:1px}
+  .chart .bar:hover span{background:var(--brand)}
+  .xlabels{display:flex;gap:2px;font-size:.72rem;color:var(--muted)}
+  .xlabels div{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+  .tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;padding:6px 10px;border-radius:8px;font-size:.85rem;z-index:60;white-space:nowrap}
+  .two{display:grid;gap:14px;grid-template-columns:1fr}
+  @media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
+  .qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+  .qr-card{border:2px dashed var(--line);border-radius:14px;padding:14px;text-align:center;background:#fff;break-inside:avoid}
+  .qr-card svg{width:150px;height:150px}
+  .qr-card .t{font-weight:800;font-size:1.1rem}
+  .print-head{display:none}
+  @media print{
+    body{background:#fff} .topbar,.tabs,.no-print{display:none!important}
+    .card,.tile{box-shadow:none} .print-head{display:block}
+    .qr-grid{grid-template-columns:repeat(3,1fr)}
+  }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="container">
+  <span class="brand" id="cafeName">لوحة الإدارة</span>
+  <span class="small" id="who"></span>
+  <span class="spacer"></span>
+  <a class="btn sm hidden" id="cashierLink" href="cashier.html">شاشة الكاشير</a>
+  <button class="btn sm" onclick="signOut()">خروج</button>
+</div></header>
+
+<main class="container">
+  <div class="tabs" id="tabs" style="margin-bottom:16px">
+    <button data-tab="sales" class="active">📊 المبيعات</button>
+    <button data-tab="orders">🧾 سجل الطلبات</button>
+    <button data-tab="menu" data-admin>🍽 المنيو</button>
+    <button data-tab="tables" data-admin>🔳 الطاولات و QR</button>
+    <button data-tab="staff" data-admin>👥 الموظفون</button>
+    <button data-tab="settings" data-admin>⚙ الإعدادات</button>
+  </div>
+
+  <!-- فترة التقرير (مشتركة بين المبيعات وسجل الطلبات) -->
+  <div class="card no-print" id="rangeBox" style="margin-bottom:14px">
+    <div class="row">
+      <div class="tabs" id="presets">
+        <button data-p="today" class="active">اليوم</button><button data-p="yesterday">أمس</button>
+        <button data-p="7">آخر 7 أيام</button><button data-p="30">آخر 30 يوماً</button><button data-p="month">هذا الشهر</button>
+      </div>
+      <span class="spacer"></span>
+      <span class="row" style="gap:6px"><input type="date" id="dFrom" style="width:auto"> إلى <input type="date" id="dTo" style="width:auto">
+      <button class="btn sm primary" onclick="loadTab()">عرض</button></span>
+    </div>
+  </div>
+
+  <section id="tab-sales">
+    <div class="print-head"><h2 id="printTitle"></h2></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="card" style="margin-top:14px" id="chartCard">
+      <h3>المبيعات اليومية (ر.ع.)</h3>
+      <div class="chart" id="chart"></div><div class="xlabels" id="xlabels"></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>حسب طريقة الدفع</h3><table id="byPay"></table></div>
+      <div class="card"><h3>حسب نوع الطلب</h3><table id="byType"></table></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>الأصناف الأكثر مبيعاً</h3><div class="table-wrap"><table id="topItems"></table></div></div>
+    <p class="no-print" style="margin-top:14px"><button class="btn" onclick="window.print()">🖨 طباعة التقرير (إغلاق اليوم)</button></p>
+  </section>
+
+  <section id="tab-orders" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <select id="fStatus" style="width:auto" onchange="loadOrders()">
+          <option value="">كل الحالات</option><option value="delivered">تم التسليم</option><option value="cancelled">ملغي</option>
+          <option value="new">جديد</option><option value="preparing">قيد التحضير</option><option value="ready">جاهز</option>
+        </select>
+        <select id="fPay" style="width:auto" onchange="loadOrders()">
+          <option value="">مدفوع وغير مدفوع</option><option value="paid">مدفوع</option><option value="unpaid">غير مدفوع</option>
+        </select>
+        <span class="spacer"></span><span class="muted small" id="ordersCount"></span>
+        <button class="btn sm" onclick="exportOrders()">⬇ تصدير Excel (CSV)</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>#</th><th>النوع</th><th>الأصناف</th><th>الإجمالي</th><th>الحالة</th><th>الدفع</th><th></th></tr></thead>
+      <tbody id="orderRows"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-menu" class="hidden">
+    <div class="two">
+      <div class="card">
+        <div class="row"><h3>الأقسام</h3><span class="spacer"></span><button class="btn sm primary" onclick="editCategory()">＋ قسم</button></div>
+        <table id="catTable"></table>
+      </div>
+      <div class="card">
+        <div class="row"><h3>الأصناف</h3><span class="spacer"></span>
+          <select id="itemCatFilter" style="width:auto" onchange="renderItems()"></select>
+          <button class="btn sm primary" onclick="editItem()">＋ صنف</button></div>
+        <div class="table-wrap"><table id="itemTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-tables" class="hidden">
+    <div class="card no-print">
+      <div class="row">
+        <h3>الطاولات</h3><span class="spacer"></span>
+        <input id="tFrom" type="number" min="1" placeholder="من" style="width:80px"><input id="tTo" type="number" min="1" placeholder="إلى" style="width:80px">
+        <button class="btn sm primary" onclick="addTables()">＋ إضافة طاولات</button>
+        <button class="btn sm" onclick="window.print()">🖨 طباعة رموز QR</button>
+      </div>
+      <p class="muted small">أضف طاولة واحدة بكتابة نفس الرقم في الخانتين. رابط رموز QR: <span class="num" id="baseUrl"></span></p>
+    </div>
+    <div class="qr-grid" id="qrGrid" style="margin-top:14px"></div>
+  </section>
+
+  <section id="tab-staff" class="hidden">
+    <div class="card">
+      <h3>إضافة موظف</h3>
+      <p class="muted small">1) أنشئ حساب الموظف من Supabase ← Authentication ← Users ← Add user (بريد وكلمة مرور، وفعّل Auto Confirm).<br>2) ثم أضف بريده هنا وحدد دوره.</p>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:2;min-width:200px"><label>البريد الإلكتروني</label><input id="sEmail" type="email" dir="ltr"></div>
+        <div style="flex:2;min-width:160px"><label>الاسم</label><input id="sName"></div>
+        <div style="flex:1;min-width:120px"><label>الدور</label><select id="sRole"><option value="cashier">كاشير</option><option value="accountant">محاسب</option><option value="admin">مدير</option></select></div>
+        <button class="btn primary" onclick="addStaff()">إضافة</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>الموظفون</h3><div class="table-wrap"><table id="staffTable"></table></div></div>
+  </section>
+
+  <section id="tab-settings" class="hidden">
+    <div class="card narrow" style="max-width:700px">
+      <form id="settingsForm">
+        <label>اسم المقهى</label><input name="cafe_name" required>
+        <div class="row"><div style="flex:1"><label>الهاتف</label><input name="phone" dir="ltr"></div>
+          <div style="flex:1"><label>ضريبة القيمة المضافة %</label><input name="vat_percent" type="number" step="0.01" min="0" max="100"></div></div>
+        <label>العنوان</label><input name="address">
+        <label>نص أسفل الإيصال</label><input name="receipt_footer">
+        <label>رابط الموقع (لرموز QR) — اتركه فارغاً لاستخدام الرابط الحالي</label><input name="site_url" dir="ltr" placeholder="https://...">
+        <label style="margin-top:16px">استقبال الطلبات</label>
+        <label class="check"><input type="checkbox" name="accepting_orders"> المقهى يستقبل الطلبات الآن</label>
+        <label class="check"><input type="checkbox" name="dine_in_enabled"> الطلب من الطاولة</label>
+        <label class="check"><input type="checkbox" name="car_enabled"> الطلب من السيارة</label>
+        <label class="check"><input type="checkbox" name="takeaway_enabled"> الطلب السفري</label>
+        <button class="btn primary" style="margin-top:16px">حفظ الإعدادات</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<div class="modal-bg hidden" id="modal" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBody"></div></div>
+<div class="tip hidden" id="tip"></div>
+
+<script src="js/vendor/supabase.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

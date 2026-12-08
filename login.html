@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b3f22">
+<title>دخول الموظفين</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="container narrow" style="padding-top:60px">
+  <div class="card">
+    <h1 class="center">☕ دخول الموظفين</h1>
+    <p class="center muted">الإدارة • المحاسب • الكاشير</p>
+    <form id="f">
+      <label for="email">البريد الإلكتروني</label>
+      <input id="email" type="email" required autocomplete="username" dir="ltr">
+      <label for="pass">كلمة المرور</label>
+      <input id="pass" type="password" required autocomplete="current-password" dir="ltr">
+      <button class="btn primary block" style="margin-top:16px" id="btn">دخول</button>
+    </form>
+  </div>
+</main>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/supabase-config.js"></script>
+<script src="js/common.js"></script>
+<script>
+const next = new URLSearchParams(location.search).get('next');
+async function go(user) {
+  const { data: staff } = await sb.from('staff').select('role, active').eq('user_id', user.id).maybeSingle();
+  if (!staff || !staff.active) { await sb.auth.signOut(); return toast('هذا الحساب غير مسجل كموظف، تواصل مع المدير', 'error'); }
+  const allowed = { admin: ['admin.html', 'cashier.html'], accountant: ['admin.html'], cashier: ['cashier.html'] }[staff.role];
+  location.href = next && allowed.includes(next) ? next : allowed[0];
+}
+sb.auth.getSession().then(({ data: { session } }) => { if (session) go(session.user); });
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const btn = document.getElementById('btn'); btn.disabled = true;
+  const { data, error } = await sb.auth.signInWithPassword({
+    email: document.getElementById('email').value.trim(), password: document.getElementById('pass').value });
+  btn.disabled = false;
+  if (error) return toast(error.message === 'Invalid login credentials' ? 'البريد أو كلمة المرور غير صحيحة' : errMsg(error), 'error');
+  go(data.user);
+};
+</script>
+</body>
+</html>
