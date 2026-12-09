@@ -315,8 +315,8 @@ function renderItems() {
   const f = document.getElementById('itemCatFilter').value;
   const list = items.filter(i => !f || i.category_id == f);
   document.getElementById('itemTable').innerHTML = '<tr><th>الصنف</th><th>السعر</th><th>متوفر</th><th></th></tr>' +
-    (list.map(i => `<tr><td>${esc(i.name)} ${i.active ? '' : '<span class="badge cancelled">مخفي</span>'}
-      <div class="small muted">${esc(cats.find(c => c.id === i.category_id)?.name || 'بدون قسم')}</div></td>
+    (list.map(i => `<tr><td><span style="display:inline-flex;gap:10px;align-items:center">${i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex:none">` : `<span style="width:42px;height:42px;border-radius:10px;background:var(--brand-soft);display:inline-grid;place-items:center;flex:none;font-size:1.1rem">📷</span>`}<span>${esc(i.name)} ${i.active ? '' : '<span class="badge cancelled">مخفي</span>'}
+      <div class="small muted">${esc(cats.find(c => c.id === i.category_id)?.name || 'بدون قسم')}</div></span></span></td>
       <td class="num">${omr(i.price)}</td>
       <td><input type="checkbox" style="width:auto" ${i.available ? 'checked' : ''} onchange="quickAvail(${i.id}, this.checked)"></td>
       <td><button class="btn sm" onclick="editItem(${i.id})">تعديل</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا توجد أصناف</td></tr>');
@@ -365,12 +365,69 @@ function editItem(id) {
     <div class="row"><div style="flex:1"><label>السعر (ر.ع.)</label><input id="iPrice" type="number" step="0.001" min="0" value="${i.price}" dir="ltr" placeholder="1.500"></div>
       <div style="flex:1"><label>الترتيب</label><input id="iSort" type="number" value="${i.sort_order}"></div></div>
     <label>الوصف</label><input id="iDesc" value="${esc(i.description || '')}">
-    <label>رابط الصورة (اختياري)</label><input id="iImg" dir="ltr" value="${esc(i.image_url || '')}" placeholder="https://...">
+    <label>صورة الصنف</label>
+    <div class="row" style="align-items:center;gap:12px">
+      <div id="iImgPrev" style="width:96px;height:96px;border-radius:14px;overflow:hidden;background:var(--brand-soft);display:grid;place-items:center;flex:none">${imgPrevHTML(i.image_url)}</div>
+      <div style="flex:1;min-width:160px">
+        <input type="file" id="iFile" accept="image/*" class="hidden" onchange="uploadItemImage(this)">
+        <button type="button" class="btn sm primary" onclick="document.getElementById('iFile').click()">📷 رفع صورة</button>
+        <button type="button" class="btn sm" onclick="setItemImage('')">إزالة</button>
+        <div class="small muted" id="iImgState" style="margin-top:6px">من الكاميرا أو المعرض — تُقصّ مربعة وتُضغط تلقائياً</div>
+      </div>
+    </div>
+    <details style="margin-top:6px"><summary class="small muted" style="cursor:pointer">أو ضع رابط صورة</summary>
+      <input id="iImg" dir="ltr" value="${esc(i.image_url || '')}" placeholder="https://..." oninput="document.getElementById('iImgPrev').innerHTML = imgPrevHTML(this.value)"></details>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="iAvail" ${i.available ? 'checked' : ''}> متوفر الآن</label>
     <label class="check"><input type="checkbox" id="iActive" ${i.active ? 'checked' : ''}> ظاهر في المنيو</label>
     <div class="row" style="margin-top:16px"><button class="btn primary" onclick="saveItem(${id || 0})">حفظ</button>
     <button class="btn" onclick="closeModal()">إلغاء</button><span class="spacer"></span>
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">حذف</button>` : ''}</div>`);
+}
+
+// ---------- صور الأصناف (Supabase Storage) ----------
+const IMG_BUCKET = 'menu-images';
+function imgPrevHTML(url) {
+  return url ? `<img src="${esc(url)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '<span style="font-size:2rem">📷</span>';
+}
+function setItemImage(url) {
+  document.getElementById('iImg').value = url;
+  document.getElementById('iImgPrev').innerHTML = imgPrevHTML(url);
+}
+function storagePath(url) {
+  const m = String(url || '').match(new RegExp('/storage/v1/object/public/' + IMG_BUCKET + '/(.+)$'));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+// قصّ مربع من المنتصف + تصغير إلى 800px + JPEG مضغوط
+async function squareJpeg(file, size = 800) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
+  const src = bmp || await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(file); });
+  const w = src.width, h = src.height, s = Math.min(w, h), out = Math.min(size, s);
+  const c = document.createElement('canvas'); c.width = c.height = out;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out, out);
+  ctx.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, out, out);
+  return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
+}
+async function uploadItemImage(input) {
+  const file = input.files && input.files[0]; input.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('اختر ملف صورة', 'error');
+  const st = document.getElementById('iImgState');
+  st.textContent = '⏳ جارٍ تجهيز الصورة ورفعها…';
+  try {
+    const blob = await squareJpeg(file);
+    const path = `items/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await sb.storage.from(IMG_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw error;
+    const { data } = sb.storage.from(IMG_BUCKET).getPublicUrl(path);
+    setItemImage(data.publicUrl);
+    st.textContent = `✅ تم الرفع (${Math.round(blob.size / 1024)} ك.ب) — اضغط «حفظ» لاعتمادها`;
+  } catch (e) {
+    st.textContent = '❌ تعذّر الرفع'; toast(errMsg(e), 'error');
+  }
+}
+async function removeStoredImage(url) {
+  const p = storagePath(url);
+  if (p) await sb.storage.from(IMG_BUCKET).remove([p]).catch(() => {});
 }
 
 async function saveItem(id) {
@@ -380,15 +437,19 @@ async function saveItem(id) {
     available: document.getElementById('iAvail').checked, active: document.getElementById('iActive').checked };
   if (!row.name) return toast('أدخل اسم الصنف', 'error');
   if (v('iPrice') === '' || !(row.price >= 0)) return toast('أدخل سعراً صحيحاً', 'error');
+  const old = id ? items.find(x => x.id === id)?.image_url : null;
   const { error } = id ? await sb.from('menu_items').update(row).eq('id', id) : await sb.from('menu_items').insert(row);
   if (error) return toast(errMsg(error), 'error');
+  if (old && old !== row.image_url) removeStoredImage(old); // حذف الصورة القديمة من التخزين
   closeModal(); toast('تم الحفظ', 'success'); loadMenu();
 }
 
 async function deleteItem(id) {
   if (!confirm('حذف الصنف نهائياً؟ (الطلبات السابقة تبقى في التقارير). يمكنك بدلاً من ذلك إخفاؤه.')) return;
+  const old = items.find(x => x.id === id)?.image_url;
   const { error } = await sb.from('menu_items').delete().eq('id', id);
   if (error) return toast(errMsg(error), 'error');
+  if (old) removeStoredImage(old);
   closeModal(); loadMenu();
 }
 
