@@ -35,10 +35,10 @@ function renderInfo(s) {
   const chips = [
     s.address && `<span class="chip">📍 ${esc(s.address)}</span>`,
     s.opening_hours && `<span class="chip">🕓 ${esc(s.opening_hours)}</span>`,
-    ig && `<a class="chip" href="https://instagram.com/${encodeURIComponent(ig)}" target="_blank" rel="noopener">📸 @${esc(ig)}</a>`,
+    ig && `<a class="chip" href="https://instagram.com/${encodeURIComponent(ig)}" target="_blank" rel="noopener">📸 <span class="ltr">@${esc(ig)}</span></a>`,
   ].filter(Boolean);
   document.getElementById('infoRow').innerHTML = chips.join('');
-  document.getElementById('footInfo').innerHTML = [esc(s.cafe_name), s.phone && `<span class="num">${esc(s.phone)}</span>`, ig && '@' + esc(ig)].filter(Boolean).join(' • ');
+  document.getElementById('footInfo').innerHTML = [esc(s.cafe_name), s.phone && `<span class="num">${esc(s.phone)}</span>`, ig && `<span class="ltr">@${esc(ig)}</span>`].filter(Boolean).join(' • ');
 }
 
 // شريط الأصناف المميزة (التي لها صور)

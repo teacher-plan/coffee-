@@ -19,7 +19,8 @@ h1,h2,.display{font-family:var(--display);font-weight:400;letter-spacing:0}
 .container{max-width:1200px;margin:0 auto;padding:16px}
 .narrow{max-width:560px}
 .muted{color:var(--muted)} .small{font-size:.85rem} .center{text-align:center}
-.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.num{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .spacer{flex:1}
 .grid{display:grid;gap:14px}
