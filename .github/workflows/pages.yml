@@ -1,5 +1,5 @@
 # تفعيل GitHub Pages لنشر الموقع من هذا الفرع (مرة واحدة)
-# يحتاج سرّاً في المستودع باسم PAGES_TOKEN (توكن بصلاحية Pages و Administration للكتابة)
+# يحتاج سرّاً في المستودع باسم PAGES_TOKEN أو PAGES_TOKENS (توكن بصلاحية Pages و Administration للكتابة)
 name: Enable GitHub Pages
 
 on:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Enable Pages from this branch
         env:
-          GH_TOKEN: ${{ secrets.PAGES_TOKEN }}
+          GH_TOKEN: ${{ secrets.PAGES_TOKEN || secrets.PAGES_TOKENS }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
         run: |
