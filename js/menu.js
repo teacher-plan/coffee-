@@ -194,7 +194,7 @@ function jumpTo(id, btn) {
   spyLock = Date.now() + 900;
   document.querySelectorAll('#catTabs button').forEach(b => b.classList.remove('active')); btn.classList.add('active');
   const el = document.getElementById('cat-' + id);
-  window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 110, behavior: 'smooth' });
+  window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - document.querySelector(".cats").offsetHeight - 8, behavior: 'smooth' });
 }
 
 function changeQty(id, d) {
