@@ -60,6 +60,12 @@
   .totals div{display:flex;justify-content:space-between;padding:3px 0}
   .closed{background:var(--bad-soft);color:var(--bad);padding:12px 16px;font-weight:800;text-align:center}
   .modal h2{color:var(--brand)}
+  .phone-box{display:flex;direction:ltr;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+  .phone-box:focus-within{outline:2px solid var(--brand-2);outline-offset:1px}
+  .phone-box .cc{padding:10px 12px;background:var(--brand-soft);font-weight:800;color:var(--brand);border-right:1px solid var(--line)}
+  .phone-box input{border:0;border-radius:0;outline:none!important;font-size:1.05rem;letter-spacing:.5px}
+  .phone-box.bad{border-color:var(--bad)}
+  .field-err{color:var(--bad);font-size:.85rem;font-weight:700;margin-top:4px}
   /* ---- لمسات ---- */
   .greet{font-weight:800;color:var(--muted);font-size:.9rem;margin-top:2px}
   .hero-logo{animation:pop .7s cubic-bezier(.2,1.6,.4,1) both;transform-origin:50% 90%}
@@ -130,8 +136,10 @@
 
     <label for="cName">الاسم (اختياري)</label>
     <input id="cName" maxlength="60" autocomplete="name">
-    <label for="cPhone">رقم الهاتف (اختياري)</label>
-    <input id="cPhone" maxlength="20" inputmode="tel" autocomplete="tel" dir="ltr">
+    <label for="cPhone">رقم الهاتف <span id="phoneReq" style="color:var(--bad)">*</span></label>
+    <div class="phone-box"><span class="cc">+968</span><input id="cPhone" maxlength="16" inputmode="tel" autocomplete="tel-national" dir="ltr" placeholder="9XXXXXXX"></div>
+    <div class="field-err hidden" id="phoneErr"></div>
+    <div class="muted small" id="phoneHint">نستخدمه للتواصل معك بخصوص طلبك فقط.</div>
     <label for="cNotes">ملاحظات على الطلب</label>
     <textarea id="cNotes" rows="2" maxlength="300" placeholder="مثال: بدون ثلج"></textarea>
     <p class="muted small">الدفع عند الكاشير أو عند الاستلام.</p>

@@ -219,7 +219,7 @@ function renderCartBar() {
   document.getElementById('cartTotal').textContent = omr(total);
 }
 
-function openCart() { renderCart(); document.getElementById('cartModal').classList.remove('hidden'); }
+function openCart() { setupCustomerFields(); renderCart(); document.getElementById('cartModal').classList.remove('hidden'); }
 function closeCart() { document.getElementById('cartModal').classList.add('hidden'); }
 
 function renderCart() {
@@ -266,14 +266,46 @@ function renderTypePick() {
 
 function pickType(t) { state.type = t; renderTypePick(); }
 
+// رقم الهاتف العُماني: 8 أرقام تبدأ بـ 9 أو 7 أو 2 (يقبل الأرقام العربية و +968)
+function normPhone(v) {
+  let d = String(v || '').replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g, '');
+  return d.replace(/^(00968|968)/, '');
+}
+function checkPhone(show) {
+  const raw = document.getElementById('cPhone').value, p = normPhone(raw);
+  const req = state.settings.require_phone !== false;
+  const msg = !p ? (req ? 'رقم الهاتف مطلوب لإتمام الطلب' : '') : !/^[279]\d{7}$/.test(p) ? 'أدخل رقماً عُمانياً صحيحاً من 8 أرقام، مثل 9XXXXXXX' : '';
+  if (show) {
+    document.getElementById('phoneErr').textContent = msg;
+    document.getElementById('phoneErr').classList.toggle('hidden', !msg);
+    document.querySelector('.phone-box').classList.toggle('bad', !!msg);
+  }
+  return { ok: !msg, phone: p };
+}
+function setupCustomerFields() {
+  const saved = JSON.parse(localStorage.getItem('customer') || '{}');
+  const n = document.getElementById('cName'), ph = document.getElementById('cPhone');
+  if (!n.value && saved.name) n.value = saved.name;
+  if (!ph.value && saved.phone) ph.value = saved.phone;
+  const req = state.settings.require_phone !== false;
+  document.getElementById('phoneReq').classList.toggle('hidden', !req);
+  if (!ph.dataset.bound) {
+    ph.dataset.bound = 1;
+    ph.addEventListener('input', () => { if (!document.getElementById('phoneErr').classList.contains('hidden')) checkPhone(true); });
+    ph.addEventListener('blur', () => { if (ph.value) checkPhone(true); });
+  }
+}
+
 async function sendOrder() {
   const btn = document.getElementById('sendBtn');
   const items = Object.entries(state.cart).map(([id, l]) => ({ item_id: Number(id), qty: l.qty, notes: l.notes || null }));
   if (!items.length) return toast('السلة فارغة', 'error');
+  const ph = checkPhone(true);
+  if (!ph.ok) { document.getElementById('cPhone').focus(); return toast(document.getElementById('phoneErr').textContent, 'error'); }
   const args = {
     p_order_type: state.type, p_items: items,
     p_customer_name: document.getElementById('cName').value,
-    p_customer_phone: document.getElementById('cPhone').value,
+    p_customer_phone: ph.phone,
     p_notes: document.getElementById('cNotes').value,
   };
   if (state.type === 'dine_in') {
@@ -290,6 +322,7 @@ async function sendOrder() {
   btn.disabled = false; btn.textContent = 'إرسال الطلب';
   if (error) return toast(errMsg(error), 'error');
   const o = data[0];
+  localStorage.setItem('customer', JSON.stringify({ name: args.p_customer_name.trim(), phone: ph.phone }));
   state.cart = {}; saveCart();
   const mine = JSON.parse(localStorage.getItem('myOrders') || '[]').filter(x => Date.now() - x.t < 12 * 3600e3);
   mine.unshift({ id: o.order_id, no: o.order_no, t: Date.now() });
