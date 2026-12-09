@@ -14,7 +14,8 @@ const T = {
     none: 'لا يوجد', title: 'شاشة الكاشير', table: 'طاولة', takeaway: '🥡 سفري', min: 'د',
     bill: '🧾 طلب الحساب', waiter: '🙋 نداء',
     collected: 'إجمالي المحصّل', unpaidSum: 'غير مدفوع', ordersCount: 'عدد الطلبات',
-    startPrep: '▶ بدء التحضير', markReady: '✓ جاهز', delivered: '📦 تم التسليم', print: '🖨 طباعة', cancel: 'إلغاء',
+    startPrep: '✋ استلام الطلب', shiftTap: '👆 اضغط هنا لبدء العمل', shiftHint: 'يشغّل صوت الرنين والإشعارات — الجهاز سيرنّ مع كل طلب حتى يتم استلامه',
+    pendingBar: n => `🔔 ${n === 1 ? 'طلب جديد بانتظار الاستلام' : n + ' طلبات جديدة بانتظار الاستلام'} — اضغط «استلام الطلب»`, tableNewT: (n, tb) => `🪑 طلب جديد #${n} — طاولة ${tb}`, markReady: '✓ جاهز', delivered: '📦 تم التسليم', print: '🖨 طباعة', cancel: 'إلغاء',
     paid: 'مدفوع', unpaid: 'غير مدفوع', cashBtn: '💵 نقداً', cardBtn: '💳 بطاقة', transferBtn: '📲 تحويل',
     confirmPay: (amt, m, n) => `تأكيد استلام ${amt} — ${m} للطلب #${n}؟`, payDone: 'تم تسجيل الدفع',
     cancelReason: 'سبب الإلغاء (يظهر للزبون):', cancelDefault: 'نفاد أحد الأصناف',
@@ -36,7 +37,8 @@ const T = {
     none: 'None', title: 'Cashier', table: 'Table', takeaway: '🥡 Takeaway', min: 'min',
     bill: '🧾 Bill request', waiter: '🙋 Waiter call',
     collected: 'Total collected', unpaidSum: 'Unpaid', ordersCount: 'Orders',
-    startPrep: '▶ Start preparing', markReady: '✓ Ready', delivered: '📦 Delivered', print: '🖨 Print', cancel: 'Cancel',
+    startPrep: '✋ Accept order', shiftTap: '👆 Tap here to start your shift', shiftHint: 'Turns on ringing and notifications — the device will ring for every order until it is accepted',
+    pendingBar: n => `🔔 ${n === 1 ? '1 new order waiting' : n + ' new orders waiting'} — tap “Accept order”`, tableNewT: (n, tb) => `🪑 New order #${n} — Table ${tb}`, markReady: '✓ Ready', delivered: '📦 Delivered', print: '🖨 Print', cancel: 'Cancel',
     paid: 'Paid', unpaid: 'Unpaid', cashBtn: '💵 Cash', cardBtn: '💳 Card', transferBtn: '📲 Transfer',
     confirmPay: (amt, m, n) => `Confirm receiving ${amt} — ${m} for order #${n}?`, payDone: 'Payment recorded',
     cancelReason: 'Cancellation reason (shown to the customer):', cancelDefault: 'نفاد أحد الأصناف (Item sold out)',
@@ -95,6 +97,7 @@ async function init() {
       el.style.color = st === 'SUBSCRIBED' ? 'var(--ok)' : 'var(--warn)';
     });
   updateAlertBtn();
+  setInterval(alarmTick, 1000);
   setInterval(reload, 30000);       // احتياط في حال انقطع الاتصال اللحظي
   setInterval(render, 60000);       // تحديث عدّاد الدقائق
 }
@@ -113,9 +116,10 @@ async function reload() {
   const newIds = orders.filter(x => x.status === 'new').map(x => x.id);
   const fresh = known ? newIds.filter(id => !known.has(id)) : [];
   const freshSvc = known ? services.filter(r => !known.has('s' + r.id)) : [];
-  const freshCars = orders.filter(x => fresh.includes(x.id) && x.order_type === 'car');
-  if (freshCars.length) { carHorn(); freshCars.forEach(notifyCar); }
-  else if (fresh.length || freshSvc.length) beep();
+  // إشعار نظام لكل طلب جديد (والرنين المستمر يتولاه alarmTick حتى الاستلام)
+  orders.filter(x => fresh.includes(x.id)).forEach(notifyOrder);
+  if (fresh.length) alarmTick(true);
+  else if (freshSvc.length) beep();
   known = new Set([...orders.map(x => x.id), ...services.map(r => 's' + r.id)]);
   render(fresh);
 }
@@ -132,8 +136,6 @@ function render(fresh = []) {
     document.getElementById('c-' + st).textContent = arr.length;
     document.getElementById('col-' + st).innerHTML = arr.map(o => cardHTML(o, fresh.includes(o.id))).join('') || `<div class="empty">${t('none')}</div>`;
   }
-  const n = orders.filter(o => o.status === 'new').length;
-  document.title = (n ? `(${n}) ` : '') + t('title');
 
   document.getElementById('svcBar').innerHTML = services.map(r =>
     `<button class="btn" onclick="doneService(${r.id})">${r.request_type === 'bill' ? t('bill') : t('waiter')} — ${t('table')} ${esc(r.table_label)} <small>(${minutesAgo(r.created_at)} ${t('min')}) ✓</small></button>`).join('');
@@ -169,7 +171,7 @@ function payButtons(o) {
 function cardHTML(o, isFresh) {
   const mins = minutesAgo(o.created_at);
   const next = { new: ['preparing', t('startPrep')], preparing: ['ready', t('markReady')], ready: ['delivered', t('delivered')] }[o.status];
-  return `<div class="order ${o.status} ${isFresh ? 'flash' : ''}">
+  return `<div class="order ${o.status} ${o.status === 'new' ? 'ringing' : ''}">
     <div class="head"><span class="no num">#${o.order_no}</span><span class="where">${whereOf(o)}</span><span class="spacer"></span>
       <span class="${mins >= 15 && o.status !== 'ready' ? 'late' : 'muted'} small">${timeOf(o.created_at)} · ${mins} ${t('min')}</span></div>
     ${o.customer_name || o.customer_phone ? `<div class="small muted">${esc(o.customer_name || '')} ${o.customer_phone ? '<span class="num">' + esc(o.customer_phone) + '</span>' : ''}</div>` : ''}
@@ -177,7 +179,7 @@ function cardHTML(o, isFresh) {
     ${o.notes ? `<div class="note">📝 ${esc(o.notes)}</div>` : ''}
     <div class="row"><b class="num">${money(o.total)}</b><span class="badge ${o.payment_status}">${o.payment_status === 'paid' ? t('paid') + ' · ' + t('pay')[o.payment_method] : t('unpaid')}</span></div>
     <div class="acts">
-      <button class="btn sm primary" onclick="setStatus('${o.id}','${next[0]}')">${next[1]}</button>
+      <button class="btn ${o.status === 'new' ? 'danger accept-btn' : 'sm primary'}" onclick="setStatus('${o.id}','${next[0]}')">${next[1]}</button>
       ${o.payment_status === 'unpaid' ? payButtons(o) : ''}
       <button class="btn sm" onclick="printOrder('${o.id}')">${t('print')}</button>
       ${o.status === 'new' ? `<button class="btn sm danger" onclick="cancelOrder('${o.id}')">${t('cancel')}</button>` : ''}
@@ -190,7 +192,7 @@ async function update(id, patch) {
   const o = orders.find(x => x.id === id); Object.assign(o, patch); render(); return true;
 }
 
-function setStatus(id, status) { return update(id, { status }); }
+function setStatus(id, status) { return update(id, { status }).then(ok => { alarmTick(); return ok; }); }
 
 function pay(id, method) {
   const o = orders.find(x => x.id === id);
@@ -218,8 +220,9 @@ async function doneService(id) {
 // ---------- التنبيهات: صوت + إشعارات النظام لطلبات السيارات ----------
 let wakeLock = null;
 async function enableSound() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-  audioCtx.resume();
+  await audioCtx.resume().catch(() => {});
   let perm = 'unsupported';
   if ('Notification' in window) {
     perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
@@ -248,7 +251,14 @@ function updateAlertBtn() {
 async function keepAwake() {
   try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && localStorage.getItem('cashierAlerts')) keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (localStorage.getItem('cashierAlerts')) keepAwake();
+  if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().then(updateAlertBtn).catch(() => {});
+  reload();
+});
+// أي لمسة على الشاشة تعيد تشغيل الصوت إن أوقفه النظام
+document.addEventListener('pointerdown', () => { if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().then(updateAlertBtn).catch(() => {}); });
 
 async function showNote(title, body, tag, data = {}) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -261,10 +271,14 @@ async function showNote(title, body, tag, data = {}) {
   } catch (e) {}
   try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); n.close(); }; } catch (e) {}
 }
-function notifyCar(o) {
+function notifyOrder(o) {
   const items = [...(o.order_items || [])].sort((a, b) => a.id - b.id).map(i => i.qty + '× ' + itemName(i)).join(lang === 'en' ? ', ' : '، ');
-  const car = [o.car_plate && t('plate') + ' ' + o.car_plate, o.car_color].filter(Boolean).join(' — ');
-  showNote(t('carNewT')(o.order_no), `${car}\n${items}\n${t('totalLbl')}: ${money(o.total)}`, 'order-' + o.id, { id: o.id });
+  if (o.order_type === 'car') {
+    const car = [o.car_plate && t('plate') + ' ' + o.car_plate, o.car_color].filter(Boolean).join(' — ');
+    showNote(t('carNewT')(o.order_no), `${car}\n${items}\n${t('totalLbl')}: ${money(o.total)}`, 'order-' + o.id, { id: o.id });
+  } else {
+    showNote(t('tableNewT')(o.order_no, o.table_label || ''), `${items}\n${t('totalLbl')}: ${money(o.total)}`, 'order-' + o.id, { id: o.id });
+  }
 }
 
 function tone(freq, start, dur, vol = 0.25, type = 'sine') {
@@ -278,11 +292,32 @@ function beep() {
   if (!audioCtx) return;
   [0, 0.25, 0.5].forEach(t => tone(880, t, 0.2));
 }
-// نغمة مميزة لطلبات السيارات (بوق مزدوج)
-function carHorn() {
-  if (!audioCtx) return;
-  [0, 0.45].forEach(t => { tone(440, t, 0.32, 0.22, 'square'); tone(554, t, 0.32, 0.15, 'square'); });
-  [1.0, 1.2, 1.4].forEach(t => tone(988, t, 0.15));
+// ---------- الرنين المستمر حتى استلام الطلب ----------
+let alarmT = null, lastRing = 0;
+function pendingNew() { return orders.filter(o => o.status === 'new'); }
+function ringOnce() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  // رنين هاتف مزعج: نغمتان متناوبتان بموجة مربعة وبصوت عالٍ
+  for (let k = 0; k < 6; k++) {
+    tone(k % 2 ? 1400 : 1050, k * 0.16, 0.14, 0.5, 'square');
+  }
+  [1.15, 1.31, 1.47].forEach(t0 => tone(1760, t0, 0.12, 0.45, 'square'));
+  if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+}
+// يُستدعى كل ثانيتين، وفور وصول طلب أو استلامه
+function alarmTick(now = false) {
+  const n = pendingNew().length;
+  const bar = document.getElementById('alarmBar');
+  bar.classList.toggle('hidden', !n);
+  if (n) bar.textContent = t('pendingBar')(n);
+  document.title = n ? (Math.floor(Date.now() / 1000) % 2 ? '🔔🔔 ' : '') + `(${n}) ` + t('title') : t('title');
+  if (n && (now || Date.now() - lastRing > 2300)) { lastRing = Date.now(); ringOnce(); }
+  if (!n && navigator.vibrate) navigator.vibrate(0);
+}
+function startShift() {
+  document.getElementById('startShift').classList.add('hidden');
+  sessionStorage.setItem('shiftStarted', '1');
+  enableSound().then(() => alarmTick(true));
 }
 
 // ---------- توفر الأصناف ----------

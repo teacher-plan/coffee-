@@ -39,6 +39,16 @@
   html[dir=ltr] .order ul{padding:0 0 0 18px}
   html[dir=ltr] th,html[dir=ltr] td{text-align:left}
   #langBtn{font-weight:800;min-width:44px}
+  .start-shift{position:fixed;inset:0;z-index:90;background:var(--brand);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;cursor:pointer}
+  .start-shift img{height:90px}
+  .start-shift .big{font-size:1.7rem;font-weight:800;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);border-radius:18px;padding:18px 28px;animation:pulse 1.4s infinite}
+  @keyframes pulse{50%{transform:scale(1.05)}}
+  .alarm-bar{position:sticky;top:0;z-index:40;background:var(--bad);color:#fff;text-align:center;font-weight:800;font-size:1.15rem;padding:12px;cursor:pointer;animation:alarm .8s infinite}
+  @keyframes alarm{50%{background:#7a1c22}}
+  .order.new{border-inline-start-color:var(--bad)}
+  .order.new.ringing{animation:ring 1s infinite}
+  @keyframes ring{50%{background:var(--bad-soft)}}
+  .btn.accept-btn{font-size:1.05rem;padding:10px 20px;background:var(--bad);border-color:var(--bad);color:#fff;font-weight:800}
 </style>
 </head>
 <body>
@@ -57,6 +67,13 @@
 </div></header>
 <div class="coaster no-print"></div>
 
+<!-- شاشة بدء الوردية: لمسة واحدة لتشغيل الصوت (المتصفحات تمنع الصوت قبل أول لمسة) -->
+<div id="startShift" class="start-shift no-print" onclick="startShift()">
+  <img src="assets/img/logo-light.png" alt="GRAOS">
+  <div class="big" data-i18n="shiftTap">👆 اضغط هنا لبدء العمل</div>
+  <div data-i18n="shiftHint">يشغّل صوت الرنين والإشعارات — الجهاز سيرنّ مع كل طلب حتى يتم استلامه</div>
+</div>
+<div id="alarmBar" class="alarm-bar hidden no-print" onclick="document.getElementById('col-new').scrollIntoView({behavior:'smooth',block:'center'})"></div>
 <main class="container">
   <div class="svc-bar" id="svcBar" style="margin-bottom:12px"></div>
   <div class="row" style="margin-bottom:12px">
