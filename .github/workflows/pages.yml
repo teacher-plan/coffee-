@@ -1,0 +1,31 @@
+# تفعيل GitHub Pages لنشر الموقع من هذا الفرع (مرة واحدة)
+# يحتاج سرّاً في المستودع باسم PAGES_TOKEN (توكن بصلاحية Pages و Administration للكتابة)
+name: Enable GitHub Pages
+
+on:
+  push:
+    branches: [claude/jolly-hopper-0zuist]
+  workflow_dispatch:
+
+jobs:
+  enable-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable Pages from this branch
+        env:
+          GH_TOKEN: ${{ secrets.PAGES_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Repository secret PAGES_TOKEN is missing"
+            exit 1
+          fi
+          if gh api "repos/$REPO/pages" >/dev/null 2>&1; then
+            gh api -X PUT "repos/$REPO/pages" -f "source[branch]=$BRANCH" -f "source[path]=/"
+            echo "Pages already enabled; source set to $BRANCH"
+          else
+            gh api -X POST "repos/$REPO/pages" -f "source[branch]=$BRANCH" -f "source[path]=/"
+            echo "Pages enabled from $BRANCH"
+          fi
+          gh api "repos/$REPO/pages" --jq '"Site URL: " + .html_url'
