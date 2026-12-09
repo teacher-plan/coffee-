@@ -6,19 +6,61 @@
 <meta name="theme-color" content="#6b3f22">
 <title>دخول الموظفين</title>
 <link rel="stylesheet" href="css/style.css">
+<style>
+  .switch{text-align:center;margin-top:14px}
+  .switch button{background:none;border:0;color:var(--brand);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+  .note{background:var(--info-soft);color:var(--info);border-radius:10px;padding:10px 12px;margin-top:12px;font-weight:600}
+  .note.setup{background:var(--warn-soft);color:var(--warn)}
+</style>
 </head>
 <body>
-<main class="container narrow" style="padding-top:60px">
+<main class="container narrow" style="padding-top:50px">
   <div class="card">
-    <h1 class="center">☕ دخول الموظفين</h1>
-    <p class="center muted">الإدارة • المحاسب • الكاشير</p>
-    <form id="f">
+    <h1 class="center" id="title">☕ دخول الموظفين</h1>
+    <p class="center muted" id="subtitle">الإدارة • المحاسب • الكاشير</p>
+
+    <!-- تسجيل الدخول -->
+    <form id="loginForm">
       <label for="email">البريد الإلكتروني</label>
       <input id="email" type="email" required autocomplete="username" dir="ltr">
       <label for="pass">كلمة المرور</label>
       <input id="pass" type="password" required autocomplete="current-password" dir="ltr">
-      <button class="btn primary block" style="margin-top:16px" id="btn">دخول</button>
+      <button class="btn primary block" style="margin-top:16px">دخول</button>
+      <div class="switch"><button type="button" onclick="show('forgot')">نسيت كلمة المرور؟</button></div>
     </form>
+
+    <!-- إنشاء حساب -->
+    <form id="signupForm" class="hidden">
+      <div class="note setup hidden" id="setupNote">لا يوجد مدير للنظام بعد. الحساب الذي تنشئه الآن سيكون حساب <b>المدير</b> بكامل الصلاحيات.</div>
+      <div class="note hidden" id="staffNote">بعد إنشاء الحساب، يفعّله المدير من لوحة الإدارة ويحدد دورك.</div>
+      <label for="sName">الاسم</label>
+      <input id="sName" required maxlength="60" autocomplete="name">
+      <label for="sEmail">البريد الإلكتروني</label>
+      <input id="sEmail" type="email" required autocomplete="username" dir="ltr">
+      <label for="sPass">كلمة المرور (6 أحرف على الأقل)</label>
+      <input id="sPass" type="password" required minlength="6" autocomplete="new-password" dir="ltr">
+      <label for="sPass2">تأكيد كلمة المرور</label>
+      <input id="sPass2" type="password" required minlength="6" autocomplete="new-password" dir="ltr">
+      <button class="btn primary block" style="margin-top:16px" id="signupBtn">إنشاء الحساب</button>
+    </form>
+
+    <!-- نسيت كلمة المرور -->
+    <form id="forgotForm" class="hidden">
+      <p class="muted">أدخل بريدك وسنرسل لك رابطاً لتعيين كلمة مرور جديدة.</p>
+      <label for="fEmail">البريد الإلكتروني</label>
+      <input id="fEmail" type="email" required dir="ltr">
+      <button class="btn primary block" style="margin-top:16px">إرسال الرابط</button>
+    </form>
+
+    <!-- كلمة مرور جديدة (بعد فتح رابط الاستعادة) -->
+    <form id="resetForm" class="hidden">
+      <label for="nPass">كلمة المرور الجديدة</label>
+      <input id="nPass" type="password" required minlength="6" autocomplete="new-password" dir="ltr">
+      <button class="btn primary block" style="margin-top:16px">حفظ كلمة المرور</button>
+    </form>
+
+    <div class="note hidden" id="msg"></div>
+    <div class="switch" id="switchBox"></div>
   </div>
 </main>
 <script src="js/vendor/supabase.js"></script>
@@ -26,22 +68,110 @@
 <script src="js/common.js"></script>
 <script>
 const next = new URLSearchParams(location.search).get('next');
+const isRecovery = /type=recovery/.test(location.hash);
+const pageUrl = location.href.split(/[?#]/)[0];
+let hasAdmin = true, mode = 'login';
+
+function message(text) { const m = document.getElementById('msg'); m.innerHTML = text; m.classList.toggle('hidden', !text); }
+
+function show(m) {
+  mode = m; message('');
+  for (const f of ['login', 'signup', 'forgot', 'reset']) document.getElementById(f + 'Form').classList.toggle('hidden', f !== m);
+  const titles = {
+    login: ['☕ دخول الموظفين', 'الإدارة • المحاسب • الكاشير'],
+    signup: hasAdmin ? ['إنشاء حساب موظف', ''] : ['إنشاء حساب المدير', 'إعداد النظام لأول مرة'],
+    forgot: ['استعادة كلمة المرور', ''], reset: ['تعيين كلمة مرور جديدة', ''],
+  }[m];
+  document.getElementById('title').textContent = titles[0];
+  document.getElementById('subtitle').textContent = titles[1];
+  document.getElementById('setupNote').classList.toggle('hidden', hasAdmin);
+  document.getElementById('staffNote').classList.toggle('hidden', !hasAdmin);
+  document.getElementById('switchBox').innerHTML = m === 'login'
+    ? `<button type="button" onclick="show('signup')">${hasAdmin ? 'ليس لديك حساب؟ إنشاء حساب موظف' : '⭐ إنشاء حساب المدير'}</button>`
+    : m === 'reset' ? '' : `<button type="button" onclick="show('login')">العودة لتسجيل الدخول</button>`;
+}
+
+// بعد الدخول: التوجيه حسب الدور، أو تعيين أول مدير
 async function go(user) {
-  const { data: staff } = await sb.from('staff').select('role, active').eq('user_id', user.id).maybeSingle();
-  if (!staff || !staff.active) { await sb.auth.signOut(); return toast('هذا الحساب غير مسجل كموظف، تواصل مع المدير', 'error'); }
+  let { data: staff } = await sb.from('staff').select('role, active').eq('user_id', user.id).maybeSingle();
+  if (!staff) {
+    const { data: adminExists } = await sb.rpc('has_admin');
+    if (adminExists === false) {
+      const name = localStorage.getItem('pendingName') || user.user_metadata?.full_name || 'المدير';
+      const { error } = await sb.rpc('claim_first_admin', { p_full_name: name });
+      if (error) return toast(errMsg(error), 'error');
+      localStorage.removeItem('pendingName');
+      toast('تم إنشاء حساب المدير بنجاح', 'success');
+      staff = { role: 'admin', active: true };
+    }
+  }
+  if (!staff || !staff.active) {
+    await sb.auth.signOut(); show('login');
+    return message('تم إنشاء حسابك ✅ لكنه غير مفعّل بعد. اطلب من المدير إضافتك من لوحة الإدارة ← الموظفون، ثم ادخل مرة أخرى.');
+  }
   const allowed = { admin: ['admin.html', 'cashier.html'], accountant: ['admin.html'], cashier: ['cashier.html'] }[staff.role];
   location.href = next && allowed.includes(next) ? next : allowed[0];
 }
-sb.auth.getSession().then(({ data: { session } }) => { if (session) go(session.user); });
-document.getElementById('f').onsubmit = async e => {
+
+async function start() {
+  const { data } = await sb.rpc('has_admin');
+  hasAdmin = data !== false;
+  if (isRecovery) return show('reset');
+  show(!hasAdmin ? 'signup' : 'login');
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) go(session.user);
+}
+sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') show('reset'); });
+
+document.getElementById('loginForm').onsubmit = async e => {
   e.preventDefault();
-  const btn = document.getElementById('btn'); btn.disabled = true;
+  const btn = e.submitter; btn.disabled = true;
   const { data, error } = await sb.auth.signInWithPassword({
     email: document.getElementById('email').value.trim(), password: document.getElementById('pass').value });
   btn.disabled = false;
-  if (error) return toast(error.message === 'Invalid login credentials' ? 'البريد أو كلمة المرور غير صحيحة' : errMsg(error), 'error');
+  if (error) {
+    if (/not confirmed/i.test(error.message)) return message('لم يتم تأكيد البريد بعد. افتح رسالة التأكيد في بريدك أولاً.');
+    return toast(error.message === 'Invalid login credentials' ? 'البريد أو كلمة المرور غير صحيحة' : errMsg(error), 'error');
+  }
   go(data.user);
 };
+
+document.getElementById('signupForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = document.getElementById('sName').value.trim(), email = document.getElementById('sEmail').value.trim();
+  const p1 = document.getElementById('sPass').value, p2 = document.getElementById('sPass2').value;
+  if (p1 !== p2) return toast('كلمتا المرور غير متطابقتين', 'error');
+  const btn = document.getElementById('signupBtn'); btn.disabled = true;
+  localStorage.setItem('pendingName', name);
+  const { data, error } = await sb.auth.signUp({ email, password: p1, options: { data: { full_name: name }, emailRedirectTo: pageUrl } });
+  btn.disabled = false;
+  if (error) {
+    const m = /already registered/i.test(error.message) ? 'هذا البريد مسجل مسبقاً، سجّل الدخول بدلاً من ذلك'
+      : /rate limit/i.test(error.message) ? 'تم تجاوز عدد الرسائل المسموح، حاول بعد ساعة' : errMsg(error);
+    return toast(m, 'error');
+  }
+  if (data.session) return go(data.user);
+  show('login');
+  message(`📧 أرسلنا رسالة تأكيد إلى <b dir="ltr">${esc(email)}</b>.<br>افتح الرسالة واضغط على رابط التأكيد، وسيُفتح النظام مباشرة.${hasAdmin ? '' : ' (ستصبح المدير تلقائياً)'}<br><small>إن لم تجدها، تحقق من مجلد الرسائل غير المرغوب فيها (Spam).</small>`);
+};
+
+document.getElementById('forgotForm').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.resetPasswordForEmail(document.getElementById('fEmail').value.trim(), { redirectTo: pageUrl });
+  if (error) return toast(errMsg(error), 'error');
+  message('📧 إذا كان البريد مسجلاً ستصلك رسالة فيها رابط تعيين كلمة المرور.');
+};
+
+document.getElementById('resetForm').onsubmit = async e => {
+  e.preventDefault();
+  const { data, error } = await sb.auth.updateUser({ password: document.getElementById('nPass').value });
+  if (error) return toast(errMsg(error), 'error');
+  toast('تم تغيير كلمة المرور', 'success');
+  history.replaceState(null, '', pageUrl);
+  go(data.user);
+};
+
+start();
 </script>
 </body>
 </html>
