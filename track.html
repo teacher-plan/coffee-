@@ -19,6 +19,15 @@
   .step.done .dot{background:var(--brand);border-color:var(--brand);color:#fff}
   .ready-msg{background:var(--ok);font-family:var(--display);font-weight:400;color:#fff;border-radius:var(--radius);padding:18px;text-align:center;font-size:1.25rem;font-weight:800}
   .line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+  .mascot{height:84px;display:block;margin:0 auto 6px;transform-origin:50% 95%}
+  .mascot.brewing{animation:sway 1.6s ease-in-out infinite}
+  .mascot.ready{animation:hop .8s ease-in-out infinite}
+  .mood{font-family:var(--display);font-size:1.35rem;color:var(--brand);margin-top:8px}
+  .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:90;pointer-events:none;border-radius:2px;animation:fall linear forwards}
+  @keyframes sway{50%{transform:rotate(-7deg)}}
+  @keyframes hop{50%{transform:translateY(-10px) rotate(4deg)}}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.9}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
@@ -32,7 +41,18 @@
 <script src="js/supabase-config.js"></script>
 <script src="js/common.js"></script>
 <script>
-const id = new URLSearchParams(location.search).get('id');
+const qs = new URLSearchParams(location.search), id = qs.get('id');
+let celebrated = false;
+function confetti(n = 70) {
+  const colors = ['#e8833a', '#c8323a', '#3f8fc9', '#3a281f', '#dcc3b8'];
+  for (let k = 0; k < n; k++) {
+    const c = document.createElement('i'); c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw'; c.style.background = colors[k % colors.length];
+    c.style.animationDuration = 1.8 + Math.random() * 1.6 + 's'; c.style.animationDelay = Math.random() * .5 + 's';
+    document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
+  }
+}
+const MOODS = { new: 'وصلنا طلبك! 🎉', preparing: 'نحضّر طلبك بكل حب ☕', ready: 'طلبك جاهز! 🥳', delivered: 'بالعافية 💛 نشوفك مرة ثانية', cancelled: '' };
 let lastStatus = null, timer = null;
 // الرجوع لنفس المنيو (نفس الطاولة / السيارة)
 const ref = document.referrer && new URL(document.referrer, location.href);
@@ -43,13 +63,15 @@ async function load() {
   if (!id) { box.innerHTML = '<div class="empty">رابط غير صحيح</div>'; return; }
   const { data: o, error } = await sb.rpc('get_order_status', { p_order_id: id });
   if (error || !o) { box.innerHTML = '<div class="empty">لم يتم العثور على الطلب</div>'; return; }
-  if (lastStatus && lastStatus !== o.status && o.status === 'ready' && navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  if (lastStatus && lastStatus !== o.status && o.status === 'ready') { navigator.vibrate?.([300, 150, 300]); confetti(); }
+  if (!celebrated && qs.get('new') === '1') { celebrated = true; setTimeout(confetti, 300); qs.delete('new'); history.replaceState(null, '', '?' + qs); }
   lastStatus = o.status;
   const order = ['new', 'preparing', 'ready', 'delivered'];
   const idx = order.indexOf(o.status);
   const where = o.order_type === 'dine_in' ? '🪑 طاولة ' + esc(o.table_label) : o.order_type === 'car' ? '🚗 سيارة ' + esc(o.car_plate) : '🥡 سفري';
   box.innerHTML = `
-    <div class="muted">رقم طلبك</div><div class="big-no num">${o.order_no}</div><div class="muted" style="margin-top:6px">${where}</div>
+    <img class="mascot ${o.status === 'ready' ? 'ready' : ['new', 'preparing'].includes(o.status) ? 'brewing' : ''}" src="assets/img/mark.png" alt="">
+    <div class="muted">رقم طلبك</div><div class="big-no num">${o.order_no}</div><div class="muted" style="margin-top:6px">${where}</div>${MOODS[o.status] ? `<div class="mood">${MOODS[o.status]}</div>` : ''}
     ${o.status === 'cancelled' ? `<div class="ready-msg" style="background:var(--bad);margin-top:16px">تم إلغاء الطلب${o.cancel_reason ? '<br><small>' + esc(o.cancel_reason) + '</small>' : ''}</div>` : `
     <div class="steps">${['استلمنا طلبك', 'قيد التحضير', 'جاهز', 'تم التسليم'].map((t, k) =>
       `<div class="step ${k <= idx ? 'done' : ''}"><div class="dot">${k < idx ? '✓' : k + 1}</div>${t}</div>`).join('')}</div>

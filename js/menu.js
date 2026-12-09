@@ -22,7 +22,8 @@ async function init() {
   for (const id of Object.keys(state.cart)) if (!itemById(id) || !itemById(id).available) delete state.cart[id];
   document.title = s.cafe_name + ' — المنيو';
   document.getElementById('cafeName').textContent = s.cafe_name;
-  renderInfo(s);
+  renderInfo(s); renderGreeting(); renderOpenState(s);
+  document.getElementById('q').addEventListener('input', e => filterMenu(e.target.value));
   document.getElementById('closedMsg').classList.toggle('hidden', s.accepting_orders);
   if (state.type === 'dine_in' && state.table) document.getElementById('svcBox').classList.remove('hidden');
   renderWhere(); renderFeatured(); renderMenu(); renderCartBar(); showLastOrder();
@@ -50,8 +51,8 @@ function renderFeatured() {
     const ctl = !state.settings.accepting_orders ? '' : q
       ? `<div class="qty"><button onclick="changeQty(${i.id},-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty(${i.id},1)" aria-label="زيادة">+</button></div>`
       : `<div class="qty"><button class="add" onclick="changeQty(${i.id},1)" aria-label="إضافة">+</button></div>`;
-    return `<div class="fcard"><img src="${esc(i.image_url)}" alt="${esc(i.name)}" loading="lazy">${ctl}
-      <div class="b"><div class="n">${esc(i.name)}</div><div class="p num">${omr(i.price)}</div></div></div>`;
+    return `<div class="fcard"><img src="${esc(i.image_url)}" alt="${esc(i.name)}" loading="lazy" onclick="openItem(${i.id})">${ctl}
+      <div class="b" onclick="openItem(${i.id})"><div class="n">${esc(i.name)}</div><div class="p num">${omr(i.price)}</div></div></div>`;
   }).join('');
 }
 
@@ -72,7 +73,109 @@ function renderMenu() {
   document.getElementById('catTabs').innerHTML = groups.map((g, k) =>
     `<button class="${k === 0 ? 'active' : ''}" onclick="jumpTo(${g.c.id}, this)">${esc(g.c.name)}</button>`).join('');
   box.innerHTML = groups.map(g => `<section id="cat-${g.c.id}"><h2 class="section-title">${esc(g.c.name)}</h2>
-    <div class="items">${g.items.map(itemHTML).join('')}</div></section>`).join('');
+    <div class="items">${g.items.map(itemHTML).join('')}</div></section>`).join('') + '<div class="noresults hidden" id="noResults">لم نجد هذا الصنف 🤔 جرّب كلمة أخرى</div>';
+  setupScrollSpy();
+}
+
+// ---------- ترحيب حسب الوقت ----------
+function muscatMinutes() {
+  const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Muscat', hour12: false }).split(':').map(Number);
+  return (h % 24) * 60 + m;
+}
+function renderGreeting() {
+  const h = Math.floor(muscatMinutes() / 60);
+  document.getElementById('greet').textContent = h >= 4 && h < 12 ? 'صباح الخير ☀️' : h < 17 && h >= 12 ? 'مساء النور 🌤' : 'مساء الخير 🌙';
+}
+
+// ---------- مفتوح الآن / مغلق (يُقرأ من نص ساعات العمل في الإعدادات) ----------
+function parseHours(text) {
+  const t = [...String(text || '').matchAll(/(\d{1,2})(?::(\d{2}))?\s*(ص|م|AM|PM|am|pm)/g)].map(m => {
+    let h = +m[1] % 12; if (/م|PM|pm/.test(m[3])) h += 12;
+    return { min: h * 60 + (+m[2] || 0), label: m[0] };
+  });
+  const periods = []; for (let k = 0; k + 1 < t.length; k += 2) periods.push([t[k], t[k + 1]]);
+  return periods;
+}
+function renderOpenState(s) {
+  const el = document.getElementById('openState'), periods = parseHours(s.opening_hours);
+  if (!periods.length) return;
+  const now = muscatMinutes();
+  const inP = ([a, b]) => a.min <= b.min ? now >= a.min && now < b.min : now >= a.min || now < b.min;
+  const cur = periods.find(inP);
+  if (cur) { el.innerHTML = `<span class="open-state on"><i></i> مفتوح الآن · يغلق ${esc(cur[1].label)}</span>`; return; }
+  const wait = p => (p[0].min - now + 1440) % 1440;
+  const nextP = periods.slice().sort((x, y) => wait(x) - wait(y))[0];
+  el.innerHTML = `<span class="open-state off"><i></i> مغلق الآن · نفتح ${esc(nextP[0].label)}</span>`;
+}
+
+// ---------- البحث ----------
+function norm(t) { return String(t).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim(); }
+function filterMenu(q) {
+  const n = norm(q); let any = false;
+  document.querySelectorAll('#menuBox section').forEach(sec => {
+    let vis = 0;
+    sec.querySelectorAll('.item').forEach(el => {
+      const it = itemById(el.id.slice(5)); const ok = !n || norm(it.name + ' ' + (it.description || '')).includes(n);
+      el.classList.toggle('hidden', !ok); if (ok) vis++;
+    });
+    sec.classList.toggle('hidden', !vis); if (vis) any = true;
+  });
+  document.getElementById('noResults').classList.toggle('hidden', any);
+  document.getElementById('featBox').classList.toggle('hidden', !!n || !state.items.some(i => i.image_url && i.available));
+  document.getElementById('catTabs').classList.toggle('hidden', !!n);
+}
+
+// ---------- شريط الأقسام يتبع التمرير ----------
+let spyLock = 0;
+function setupScrollSpy() {
+  const tabs = [...document.querySelectorAll('#catTabs button')];
+  const io = new IntersectionObserver(entries => {
+    if (Date.now() < spyLock) return;
+    entries.filter(e => e.isIntersecting).forEach(e => {
+      const k = [...document.querySelectorAll('#menuBox section')].indexOf(e.target);
+      if (k < 0 || !tabs[k]) return;
+      tabs.forEach(b => b.classList.remove('active')); tabs[k].classList.add('active');
+      const bar = document.getElementById('catTabs');
+      bar.scrollTo({ left: tabs[k].offsetLeft - bar.clientWidth / 2 + tabs[k].clientWidth / 2, behavior: 'smooth' });
+    });
+  }, { rootMargin: '-120px 0px -70% 0px' });
+  document.querySelectorAll('#menuBox section').forEach(sec => io.observe(sec));
+}
+
+// ---------- بطاقة تفاصيل الصنف ----------
+let sheet = null;
+function openItem(id) {
+  const it = itemById(id); if (!it || !it.available || !state.settings.accepting_orders) return;
+  const inCart = state.cart[id];
+  sheet = { id, qty: inCart?.qty || 1, notes: inCart?.notes || '', editing: !!inCart };
+  renderSheet(); document.getElementById('itemModal').classList.remove('hidden');
+}
+function closeItem() { document.getElementById('itemModal').classList.add('hidden'); }
+function renderSheet() {
+  const it = itemById(sheet.id);
+  document.getElementById('itemSheet').innerHTML = `
+    ${it.image_url ? `<img class="sheet-img" src="${esc(it.image_url)}" alt="">` : '<img class="sheet-img mark" src="assets/img/mark.png" alt="">'}
+    <h2>${esc(it.name)}</h2>${it.description ? `<p class="muted" style="margin:4px 0">${esc(it.description)}</p>` : ''}
+    <div class="price num" style="font-weight:800;color:var(--brand-2);font-size:1.1rem">${omr(it.price)}</div>
+    <div class="qty"><button onclick="sheetQty(-1)" aria-label="إنقاص">−</button><span>${sheet.qty}</span><button class="add" onclick="sheetQty(1)" aria-label="زيادة">+</button></div>
+    <input id="sheetNote" maxlength="150" placeholder="ملاحظة (مثال: سكر خفيف، بدون ثلج)" value="${esc(sheet.notes)}" oninput="sheet.notes=this.value">
+    <button class="btn primary block" style="margin-top:14px;min-height:54px;border-radius:999px;font-size:1.05rem" onclick="sheetAdd()">
+      ${sheet.editing ? 'تحديث السلة' : 'أضف إلى السلة'} · <span class="num">${omr(it.price * sheet.qty)}</span></button>
+    ${sheet.editing ? '<button class="btn block danger" style="margin-top:8px" onclick="sheetRemove()">إزالة من السلة</button>' : ''}`;
+}
+function sheetQty(d) { sheet.qty = Math.max(1, Math.min(50, sheet.qty + d)); renderSheet(); }
+function sheetAdd() {
+  state.cart[sheet.id] = { qty: sheet.qty, notes: sheet.notes.trim() };
+  refreshItem(sheet.id, true); closeItem();
+}
+function sheetRemove() { delete state.cart[sheet.id]; refreshItem(sheet.id, false); closeItem(); }
+function refreshItem(id, added) {
+  saveCart();
+  const el = document.getElementById('item-' + id);
+  if (el) el.outerHTML = itemHTML(itemById(id));
+  if (itemById(id).image_url) renderFeatured();
+  renderCartBar();
+  if (added) { navigator.vibrate?.(12); const b = document.querySelector('#cartBar .btn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 }
 
 function itemHTML(i) {
@@ -82,26 +185,23 @@ function itemHTML(i) {
     : !state.settings.accepting_orders ? ''
     : q ? `<div class="qty"><button onclick="changeQty(${i.id},-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty(${i.id},1)" aria-label="زيادة">+</button></div>`
         : `<div class="qty"><button class="add" onclick="changeQty(${i.id},1)" aria-label="إضافة">+</button></div>`;
-  return `<div class="item ${i.available ? '' : 'off'}" id="item-${i.id}"><div class="thumb">${img}</div>
-    <div class="info"><div class="name">${esc(i.name)}</div>${i.description ? `<div class="desc">${esc(i.description)}</div>` : ''}
+  return `<div class="item ${i.available ? '' : 'off'}" id="item-${i.id}"><div class="thumb" onclick="openItem(${i.id})">${img}</div>
+    <div class="info" onclick="openItem(${i.id})"><div class="name">${esc(i.name)}</div>${i.description ? `<div class="desc">${esc(i.description)}</div>` : ''}
     <div class="price num">${omr(i.price)}</div></div>${ctl}</div>`;
 }
 
 function jumpTo(id, btn) {
+  spyLock = Date.now() + 900;
   document.querySelectorAll('#catTabs button').forEach(b => b.classList.remove('active')); btn.classList.add('active');
   const el = document.getElementById('cat-' + id);
-  window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 60, behavior: 'smooth' });
+  window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 110, behavior: 'smooth' });
 }
 
 function changeQty(id, d) {
   const cur = state.cart[id] || { qty: 0, notes: '' };
   cur.qty = Math.min(50, cur.qty + d);
   if (cur.qty <= 0) delete state.cart[id]; else state.cart[id] = cur;
-  saveCart();
-  const el = document.getElementById('item-' + id);
-  if (el) el.outerHTML = itemHTML(itemById(id));
-  if (itemById(id).image_url) renderFeatured();
-  renderCartBar();
+  refreshItem(id, d > 0);
   if (!document.getElementById('cartModal').classList.contains('hidden')) renderCart();
 }
 
@@ -194,7 +294,7 @@ async function sendOrder() {
   const mine = JSON.parse(localStorage.getItem('myOrders') || '[]').filter(x => Date.now() - x.t < 12 * 3600e3);
   mine.unshift({ id: o.order_id, no: o.order_no, t: Date.now() });
   localStorage.setItem('myOrders', JSON.stringify(mine.slice(0, 5)));
-  location.href = 'track.html?id=' + o.order_id;
+  location.href = 'track.html?new=1&id=' + o.order_id;
 }
 
 function showLastOrder() {

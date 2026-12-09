@@ -60,13 +60,43 @@
   .totals div{display:flex;justify-content:space-between;padding:3px 0}
   .closed{background:var(--bad-soft);color:var(--bad);padding:12px 16px;font-weight:800;text-align:center}
   .modal h2{color:var(--brand)}
+  /* ---- لمسات ---- */
+  .greet{font-weight:800;color:var(--muted);font-size:.9rem;margin-top:2px}
+  .hero-logo{animation:pop .7s cubic-bezier(.2,1.6,.4,1) both;transform-origin:50% 90%}
+  .hero-logo:active{animation:wiggle .6s}
+  .open-state{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:.85rem;margin-bottom:8px;padding:4px 12px;border-radius:999px}
+  .open-state.on{background:var(--ok-soft);color:var(--ok)} .open-state.off{background:var(--bad-soft);color:var(--bad)}
+  .open-state i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+  .open-state.on i{animation:pulse 1.6s infinite}
+  .searchbar{position:relative;margin-bottom:8px}
+  .searchbar input{border-radius:999px;padding:10px 40px 10px 14px;background:var(--card)}
+  .searchbar::before{content:"🔍";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:.9rem;opacity:.6}
+  .item,.fcard img,.fcard .b{cursor:pointer}
+  .item:active{transform:scale(.99)}
+  .sk{background:linear-gradient(90deg,var(--line) 0,#f6eee4 50%,var(--line) 100%);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:var(--radius);height:96px;margin:10px 0}
+  .sheet-img{width:calc(100% + 36px);margin:-18px -18px 14px;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--rose)}
+  .sheet-img.mark{object-fit:contain;padding:40px}
+  .sheet h2{font-size:1.6rem;margin:0}
+  .sheet .qty{justify-content:center;margin:14px 0;gap:14px}
+  .sheet .qty button{width:44px;height:44px;font-size:1.5rem}
+  .sheet .qty span{font-size:1.3rem;min-width:30px}
+  .bump{animation:bump .35s}
+  .noresults{text-align:center;color:var(--muted);padding:30px 0}
+  @keyframes pop{from{transform:scale(.6) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+  @keyframes wiggle{25%{transform:rotate(-8deg)}50%{transform:rotate(7deg)}75%{transform:rotate(-4deg)}}
+  @keyframes pulse{50%{opacity:.35}}
+  @keyframes shimmer{to{background-position:-200% 0}}
+  @keyframes bump{40%{transform:scale(1.05)}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header class="hero beans">
   <img class="hero-logo" src="assets/img/logo.png" alt="GRAOS Coffee">
+  <div class="greet" id="greet"></div>
   <h1 id="cafeName">غراوس كوفي</h1>
   <p class="tagline" id="tagline"></p>
+  <div id="openState"></div>
   <div class="chips" id="infoRow"></div>
   <span class="where hidden" id="whereLabel"></span>
   <div class="svc hidden" id="svcBox">
@@ -78,13 +108,15 @@
 <div class="coaster"></div>
 <div id="closedMsg" class="closed hidden">المقهى لا يستقبل طلبات حالياً</div>
 <section class="feat-wrap hidden" id="featBox"><h2 class="section-title container" style="padding-bottom:0;margin-bottom:0">من مفضّلات غراوس</h2><div class="feat" id="featured"></div></section>
-<nav class="cats"><div class="tabs" id="catTabs"></div></nav>
-<main class="container" id="menuBox"><div class="empty">جارٍ تحميل المنيو…</div></main>
+<nav class="cats"><div class="searchbar"><input id="q" type="search" placeholder="ابحث في المنيو… لاتيه، ماتشا، كرواسون" autocomplete="off"></div><div class="tabs" id="catTabs"></div></nav>
+<main class="container" id="menuBox"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></main>
 <footer class="brand-foot"><img src="assets/img/logo.png" alt=""><div id="footInfo"></div></footer>
 
 <div class="cartbar hidden" id="cartBar">
   <button class="btn primary" onclick="openCart()"><span>عرض السلة (<span id="cartCount">0</span>)</span><span class="num" id="cartTotal"></span></button>
 </div>
+
+<div class="modal-bg hidden" id="itemModal" onclick="if(event.target===this)closeItem()"><div class="modal sheet" id="itemSheet"></div></div>
 
 <div class="modal-bg hidden" id="cartModal" onclick="if(event.target===this)closeCart()">
   <div class="modal">
