@@ -473,6 +473,7 @@ async function loadTables() {
   const card = (title, sub, url, extra = '') => `<div class="qr-card"><div class="coaster"></div><img class="qlogo" src="assets/img/logo.png" alt="">${qrSVG(url)}<div class="t">${title}</div>
     <div class="small muted">${sub}</div>${extra}</div>`;
   document.getElementById('qrGrid').innerHTML =
+    card('☕ اطلب من غراوس', 'رمز موحّد — طاولة أو سيارة أو سفري', base + 'menu.html') +
     card('🚗 اطلب من سيارتك', esc(settings.cafe_name), base + 'menu.html?type=car') +
     card('🥡 طلب سفري', esc(settings.cafe_name), base + 'menu.html?type=takeaway') +
     data.map(t => card('🪑 طاولة ' + esc(t.label), 'امسح الرمز للطلب', base + 'menu.html?table=' + encodeURIComponent(t.label),

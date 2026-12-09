@@ -1,10 +1,13 @@
 // صفحة المنيو للزبائن: menu.html?table=5  أو  menu.html?type=car  أو  menu.html?type=takeaway
 const params = new URLSearchParams(location.search);
+// رابط واحد للجميع: إن لم يحدد الرابط نوع الطلب نسأل الزبون عند الدخول ونتذكر اختياره في هذه الزيارة
+const savedMode = JSON.parse(sessionStorage.getItem('orderMode') || 'null');
+const fromLink = !!(params.get('table') || params.get('type'));
 const state = {
   settings: {}, categories: [], items: [],
   cart: JSON.parse(sessionStorage.getItem('cart') || '{}'), // { itemId: {qty, notes} }
-  type: params.get('table') ? 'dine_in' : (params.get('type') || ''),
-  table: params.get('table') || '',
+  type: params.get('table') ? 'dine_in' : (params.get('type') || savedMode?.type || ''),
+  table: params.get('table') || (!params.get('type') && savedMode?.table) || '',
 };
 
 function saveCart() { sessionStorage.setItem('cart', JSON.stringify(state.cart)); }
@@ -25,8 +28,60 @@ async function init() {
   renderInfo(s); renderGreeting(); renderOpenState(s);
   document.getElementById('q').addEventListener('input', e => filterMenu(e.target.value));
   document.getElementById('closedMsg').classList.toggle('hidden', s.accepting_orders);
-  if (state.type === 'dine_in' && state.table) document.getElementById('svcBox').classList.remove('hidden');
   renderWhere(); renderFeatured(); renderMenu(); renderCartBar(); showLastOrder();
+  if (!fromLink && !savedMode && s.accepting_orders) openModeChooser();
+}
+
+// ---------- اختيار طريقة الطلب (طاولة / سيارة / سفري) ----------
+function modeOptions() {
+  const s = state.settings;
+  return [
+    ['dine_in', '🪑', 'داخل المقهى', 'أطلب من طاولتي', s.dine_in_enabled],
+    ['car', '🚗', 'من السيارة', 'نوصل طلبك لسيارتك', s.car_enabled],
+    ['takeaway', '🥡', 'سفري', 'أستلمه من الكاشير', s.takeaway_enabled],
+  ].filter(o => o[4]);
+}
+function openModeChooser() {
+  if (params.get('table')) return; // طاولة محددة من رمز QR
+  let m = document.getElementById('modeModal');
+  if (!m) { m = document.createElement('div'); m.id = 'modeModal'; m.className = 'modal-bg'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="modal mode-modal">
+    <img src="assets/img/mark.png" alt="" class="mode-mark">
+    <h2>أهلاً بك في غراوس ☕</h2>
+    <p class="muted" style="margin:0 0 14px">كيف تحب تطلب اليوم؟</p>
+    <div class="mode-list">${modeOptions().map(o => `<button type="button" class="mode-opt ${state.type === o[0] ? 'active' : ''}" onclick="chooseMode('${o[0]}')">
+      <span class="ic">${o[1]}</span><span><b>${o[2]}</b><small>${o[3]}</small></span></button>`).join('')}</div>
+    <div id="modeTable" class="hidden" style="margin-top:12px">
+      <label for="mTable">رقم الطاولة</label>
+      <div class="row"><input id="mTable" inputmode="numeric" maxlength="10" value="${esc(state.table)}" placeholder="الرقم المكتوب على الطاولة" style="flex:1">
+      <button class="btn primary" onclick="confirmTable()">تم</button></div>
+    </div>
+    <button type="button" class="mode-skip" onclick="closeModeChooser()">تصفّح المنيو أولاً</button>
+  </div>`;
+  m.onclick = e => { if (e.target === m) closeModeChooser(); };
+  m.classList.remove('hidden');
+}
+function closeModeChooser() { document.getElementById('modeModal')?.classList.add('hidden'); }
+function chooseMode(t) {
+  if (t === 'dine_in') {
+    document.querySelectorAll('.mode-opt').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(t)));
+    document.getElementById('modeTable').classList.remove('hidden');
+    document.getElementById('mTable').focus();
+    return;
+  }
+  setMode(t, '');
+}
+function confirmTable() {
+  const v = normPhone(document.getElementById('mTable').value) || document.getElementById('mTable').value.trim();
+  if (!v) return toast('اكتب رقم الطاولة', 'error');
+  setMode('dine_in', v);
+}
+function setMode(type, table) {
+  state.type = type; state.table = table;
+  sessionStorage.setItem('orderMode', JSON.stringify({ type, table }));
+  closeModeChooser(); renderWhere();
+  if (document.getElementById('typePick')) renderTypePick();
+  toast(type === 'dine_in' ? '🪑 طاولة رقم ' + table + ' — اختر طلبك' : type === 'car' ? '🚗 اختر طلبك وسنوصله لسيارتك' : '🥡 اختر طلبك وتستلمه من الكاشير');
 }
 
 // معلومات المقهى: الشعار النصي، الموقع، ساعات العمل، إنستغرام
@@ -58,9 +113,14 @@ function renderFeatured() {
 
 function renderWhere() {
   const el = document.getElementById('whereLabel');
-  el.textContent = state.type === 'dine_in' && state.table ? '🪑 طاولة رقم ' + state.table
+  const fixed = !!params.get('table');
+  const label = state.type === 'dine_in' && state.table ? '🪑 طاولة رقم ' + esc(state.table)
     : state.type === 'car' ? '🚗 الطلب من السيارة' : state.type === 'takeaway' ? '🥡 سفري' : '';
-  el.classList.toggle('hidden', !el.textContent);
+  el.innerHTML = label ? label + (fixed ? '' : ' <span class="where-chg">تغيير</span>') : (state.settings.accepting_orders ? '🛎️ اختر طريقة الطلب' : '');
+  el.classList.toggle('hidden', !el.innerHTML);
+  el.onclick = fixed ? null : openModeChooser;
+  el.style.cursor = fixed ? '' : 'pointer';
+  document.getElementById('svcBox').classList.toggle('hidden', !(state.type === 'dine_in' && state.table));
 }
 
 
@@ -264,7 +324,10 @@ function renderTypePick() {
   renderWhere();
 }
 
-function pickType(t) { state.type = t; renderTypePick(); }
+function pickType(t) {
+  state.type = t; renderTypePick();
+  sessionStorage.setItem('orderMode', JSON.stringify({ type: t, table: state.table }));
+}
 
 // رقم الهاتف العُماني: 8 أرقام تبدأ بـ 9 أو 7 أو 2 (يقبل الأرقام العربية و +968)
 function normPhone(v) {
