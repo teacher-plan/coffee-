@@ -37,6 +37,51 @@
     .card,.tile{box-shadow:none} .print-head{display:block}
     .qr-grid{grid-template-columns:repeat(3,1fr)}
   }
+  /* ---------- لوحة المالك ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+  .delta{font-size:.8rem;font-weight:800;margin-top:4px;display:inline-flex;gap:3px;align-items:center}
+  .delta.up{color:var(--ok)} .delta.down{color:var(--bad)} .delta.flat{color:var(--muted)}
+  .tile.hero .delta.up{color:#bfe3a8} .tile.hero .delta.down{color:#ffb4ab} .tile.hero .delta.flat{color:rgba(255,255,255,.7)}
+  .tile .sub{font-size:.78rem;color:var(--muted);margin-top:2px} .tile.hero .sub{color:rgba(255,255,255,.75)}
+  .statusbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+  .st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+  .st b{font-size:1.6rem;font-family:var(--display);font-weight:400;line-height:1}
+  .st.alert{border-color:#efc4c0;background:var(--bad-soft);color:var(--bad)}
+  .alerts{list-style:none;margin:0;padding:0}
+  .alerts li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .alerts li:last-child{border:0}
+  .alerts .ic{font-size:1.2rem;line-height:1.3}
+  .feed .row-o{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .feed .row-o:last-child{border:0}
+  .feed .no{font-family:var(--display);font-size:1.2rem;min-width:44px;text-align:center;background:var(--brand-soft);border-radius:10px;padding:2px 6px}
+  .hbars{display:grid;gap:9px}
+  .hb{display:grid;grid-template-columns:minmax(90px,34%) 1fr auto;gap:10px;align-items:center;font-size:.9rem}
+  .hb .track{height:12px;background:var(--brand-soft);border-radius:6px;overflow:hidden}
+  .hb .fill{height:100%;background:var(--brand-2);border-radius:0 6px 6px 0}
+  .hb .val{font-weight:800;white-space:nowrap}
+  .heat{display:grid;grid-template-columns:52px repeat(24,1fr);gap:2px;font-size:.68rem}
+  .heat .c{aspect-ratio:1;border-radius:3px;background:#f7f0e7;min-width:0}
+  .heat .lab{color:var(--muted);padding-inline-end:4px;align-self:center;white-space:nowrap}
+  .heat .hl{color:var(--muted);text-align:center}
+  .legend{display:flex;gap:4px;align-items:center;font-size:.78rem;color:var(--muted);margin-top:8px}
+  .legend i{width:16px;height:12px;border-radius:3px;display:inline-block}
+  .insights{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+  .insights li{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--brand-2);border-radius:12px;padding:10px 12px}
+  .chips-list{display:flex;flex-wrap:wrap;gap:6px}
+  .chips-list span{background:var(--brand-soft);border-radius:999px;padding:3px 10px;font-size:.82rem}
+  .log-item{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .log-item .ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--brand-soft)}
+  .log-item.warn .ic{background:var(--warn-soft)} .log-item.alert .ic{background:var(--bad-soft)}
+  .log-item.alert .msg{color:var(--bad);font-weight:700}
+  .switch{position:relative;width:52px;height:30px;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:#cdbfb1;border-radius:999px;transition:.2s;cursor:pointer}
+  .switch span::before{content:"";position:absolute;width:24px;height:24px;top:3px;right:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked+span{background:var(--ok)}
+  .switch input:checked+span::before{transform:translateX(-22px)}
+  .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 1.6s infinite;margin-inline-end:4px}
+  @keyframes pulse{50%{opacity:.3}}
+  @media(max-width:600px){#who{display:none}.topbar .brand{font-size:1rem}}
 </style>
 </head>
 <body>
@@ -51,8 +96,10 @@
 
 <main class="container">
   <div class="tabs" id="tabs" style="margin-bottom:16px">
-    <button data-tab="sales" class="active">📊 المبيعات</button>
+    <button data-tab="live" class="active">🟢 الآن</button>
+    <button data-tab="analytics">📊 التحليلات</button>
     <button data-tab="orders">🧾 سجل الطلبات</button>
+    <button data-tab="activity">🔔 سجل النشاط</button>
     <button data-tab="menu" data-admin>🍽 المنيو</button>
     <button data-tab="tables" data-admin>🔳 الطاولات و QR</button>
     <button data-tab="staff" data-admin>👥 الموظفون</button>
@@ -60,7 +107,7 @@
   </div>
 
   <!-- فترة التقرير (مشتركة بين المبيعات وسجل الطلبات) -->
-  <div class="card no-print" id="rangeBox" style="margin-bottom:14px">
+  <div class="card no-print hidden" id="rangeBox" style="margin-bottom:14px">
     <div class="row">
       <div class="tabs" id="presets">
         <button data-p="today" class="active">اليوم</button><button data-p="yesterday">أمس</button>
@@ -72,19 +119,70 @@
     </div>
   </div>
 
-  <section id="tab-sales">
+  <section id="tab-live">
+    <div class="row" style="margin-bottom:10px">
+      <h2 style="margin:0">ما يحدث الآن</h2><span class="small muted"><span class="live-dot"></span><span id="liveUpdated"></span></span>
+      <span class="spacer"></span>
+      <label class="row small" style="gap:8px;font-weight:700" id="acceptBox"><span id="acceptLabel">استقبال الطلبات</span>
+        <span class="switch"><input type="checkbox" id="acceptToggle"><span></span></span></label>
+    </div>
+    <div class="kpis" id="liveKpis"></div>
+    <div class="statusbar" style="margin-top:12px" id="liveStatus"></div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>🔔 تنبيهات تحتاج انتباهك</h3><ul class="alerts" id="liveAlerts"></ul></div>
+      <div class="card"><h3>💰 صندوق اليوم</h3><div class="hbars" id="liveCash"></div>
+        <h3 style="margin-top:16px">🔥 الأكثر طلباً اليوم</h3><div class="hbars" id="liveTop"></div></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>آخر الطلبات</h3><div class="feed" id="liveFeed"></div></div>
+      <div class="card"><h3>مبيعات اليوم حسب الساعة (ر.ع.)</h3><div class="chart" id="liveHours"></div><div class="xlabels" id="liveHoursX"></div></div>
+    </div>
+  </section>
+
+  <section id="tab-analytics" class="hidden">
     <div class="print-head"><h2 id="printTitle"></h2></div>
-    <div class="tiles" id="tiles"></div>
+    <div class="card" style="margin-bottom:14px"><h3>💡 ملخص الفترة</h3><ul class="insights" id="insights"></ul></div>
+    <div class="kpis" id="kpis"></div>
     <div class="card" style="margin-top:14px" id="chartCard">
       <h3>المبيعات اليومية (ر.ع.)</h3>
       <div class="chart" id="chart"></div><div class="xlabels" id="xlabels"></div>
     </div>
     <div class="two" style="margin-top:14px">
-      <div class="card"><h3>حسب طريقة الدفع</h3><table id="byPay"></table></div>
-      <div class="card"><h3>حسب نوع الطلب</h3><table id="byType"></table></div>
+      <div class="card"><h3>⏰ ساعات الذروة (عدد الطلبات)</h3><div class="chart" id="hourChart" style="height:170px"></div><div class="xlabels" id="hourX"></div></div>
+      <div class="card"><h3>📅 الأيام × الساعات</h3><div class="heat" id="heat"></div>
+        <div class="legend" id="heatLegend"></div></div>
     </div>
-    <div class="card" style="margin-top:14px"><h3>الأصناف الأكثر مبيعاً</h3><div class="table-wrap"><table id="topItems"></table></div></div>
-    <p class="no-print" style="margin-top:14px"><button class="btn" onclick="window.print()">🖨 طباعة التقرير (إغلاق اليوم)</button></p>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>المبيعات حسب القسم</h3><div class="hbars" id="byCat"></div></div>
+      <div class="card"><h3>نوع الطلب</h3><div class="hbars" id="byType"></div>
+        <h3 style="margin-top:16px">طريقة الدفع</h3><div class="hbars" id="byPay"></div></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>🏆 الأكثر مبيعاً (بالكمية)</h3><div class="hbars" id="topQty"></div></div>
+      <div class="card"><h3>💎 الأعلى دخلاً</h3><div class="hbars" id="topRev"></div></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>⏱ سرعة الخدمة</h3><div class="kpis" id="timing"></div>
+        <h3 style="margin-top:16px">أسباب الإلغاء</h3><div class="hbars" id="cancelReasons"></div></div>
+      <div class="card"><h3>👥 أداء الموظفين (المبالغ المحصّلة)</h3><div class="table-wrap"><table id="staffPerf"></table></div></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card"><h3>❤️ الزبائن</h3><div class="kpis" id="custKpis"></div>
+        <h3 style="margin-top:16px">أفضل الزبائن</h3><div class="table-wrap"><table id="topCust"></table></div></div>
+      <div class="card"><h3>🐢 أصناف لم تُبع في هذه الفترة</h3><p class="muted small">راجعها: هل تحتاج عرضاً، صورة، أو إزالة من المنيو؟</p><div class="chips-list" id="slow"></div></div>
+    </div>
+    <p class="no-print" style="margin-top:14px"><button class="btn" onclick="window.print()">🖨 طباعة التقرير</button></p>
+  </section>
+
+  <section id="tab-activity" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:8px"><div class="tabs" id="logKinds">
+        <button data-k="" class="active">الكل</button><button data-k="payment">💵 الدفع</button><button data-k="cancel">✖ الإلغاء</button>
+        <button data-k="refund,delete">⚠ حذف / إلغاء تحصيل</button><button data-k="price,menu">🏷 الأسعار والمنيو</button>
+        <button data-k="stock">📦 التوفر</button><button data-k="staff">👥 الموظفون</button><button data-k="settings">⚙ الإعدادات</button>
+      </div><span class="spacer"></span><span class="muted small" id="logCount"></span></div>
+      <div id="logList"></div>
+    </div>
   </section>
 
   <section id="tab-orders" class="hidden">

@@ -1,6 +1,8 @@
-// لوحة الإدارة والمحاسب
-let me, settings, tab = 'sales', cats = [], items = [], lastOrders = [];
+// لوحة المالك: الآن، التحليلات، سجل الطلبات، سجل النشاط، وإدارة المقهى
+let me, settings, tab = 'live', cats = [], items = [], lastOrders = [], liveTimer = null, liveT = null, logKind = '';
 const isAdmin = () => me.role === 'admin';
+const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const hourLabel = h => (h % 12 || 12) + (h < 12 ? 'ص' : 'م');
 
 async function init() {
   me = await requireRole(['admin', 'accountant']);
@@ -8,23 +10,37 @@ async function init() {
   document.getElementById('cafeName').textContent = settings.cafe_name + ' — الإدارة';
   document.getElementById('who').textContent = me.full_name + ' (' + ROLE_LABELS[me.role] + ')';
   if (isAdmin()) document.getElementById('cashierLink').classList.remove('hidden');
-  else document.querySelectorAll('[data-admin]').forEach(b => b.remove());
+  else { document.querySelectorAll('[data-admin]').forEach(b => b.remove()); document.getElementById('acceptBox').classList.add('hidden'); }
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   document.querySelectorAll('#presets button').forEach(b => b.onclick = () => setPreset(b.dataset.p));
   ['dFrom', 'dTo'].forEach(id => document.getElementById(id).onchange = () =>
     document.querySelectorAll('#presets button').forEach(x => x.classList.remove('active')));
-  setPreset('today');
+  document.querySelectorAll('#logKinds button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#logKinds button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active'); logKind = b.dataset.k; loadActivity();
+  });
+  document.getElementById('acceptToggle').onchange = toggleAccepting;
+  setPreset('7', false);
+  // تحديث لحظي لشاشة "الآن" وسجل النشاط
+  sb.channel('owner')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => liveRefresh())
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'service_requests' }, () => liveRefresh())
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_log' }, () => { if (tab === 'activity') loadActivity(); })
+    .subscribe();
+  setInterval(() => { if (tab === 'live') loadLive(); }, 30000);
+  showTab('live');
 }
+function liveRefresh() { if (tab !== 'live') return; clearTimeout(liveT); liveT = setTimeout(loadLive, 500); }
 
 function showTab(t) {
   tab = t;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
   document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + t));
-  document.getElementById('rangeBox').classList.toggle('hidden', !['sales', 'orders'].includes(t));
+  document.getElementById('rangeBox').classList.toggle('hidden', !['analytics', 'orders', 'activity'].includes(t));
   loadTab();
 }
 
-function setPreset(p) {
+function setPreset(p, load = true) {
   const today = muscatDate();
   let from = today, to = today;
   if (p === 'yesterday') from = to = addDays(today, -1);
@@ -33,7 +49,7 @@ function setPreset(p) {
   else if (p === 'month') from = today.slice(0, 8) + '01';
   document.getElementById('dFrom').value = from; document.getElementById('dTo').value = to;
   document.querySelectorAll('#presets button').forEach(b => b.classList.toggle('active', b.dataset.p === p));
-  loadTab();
+  if (load) loadTab();
 }
 
 function range() {
@@ -43,50 +59,196 @@ function range() {
 }
 
 function loadTab() {
-  ({ sales: loadSales, orders: loadOrders, menu: loadMenu, tables: loadTables, staff: loadStaff, settings: loadSettingsForm })[tab]();
+  ({ live: loadLive, analytics: loadAnalytics, orders: loadOrders, activity: loadActivity, menu: loadMenu,
+     tables: loadTables, staff: loadStaff, settings: loadSettingsForm })[tab]();
 }
 
-// ======================= المبيعات =======================
-async function loadSales() {
-  const [from, to] = range();
-  const { data: r, error } = await sb.rpc('sales_report', { p_from: from, p_to: to });
-  if (error) return toast(errMsg(error), 'error');
-  document.getElementById('printTitle').textContent = `${settings.cafe_name} — تقرير المبيعات من ${from} إلى ${to}`;
-  const tile = (k, v, cls = '') => `<div class="tile ${cls}"><div class="k">${k}</div><div class="v num">${v}</div></div>`;
-  document.getElementById('tiles').innerHTML =
-    tile('إجمالي المبيعات', omr(r.total_sales), 'hero') +
-    tile('الطلبات المدفوعة', r.paid_orders) +
-    tile('متوسط قيمة الطلب', omr(r.avg_order)) +
-    (Number(r.total_vat) > 0 ? tile('ضريبة القيمة المضافة المحصّلة', omr(r.total_vat)) : '') +
-    tile(`غير مدفوع (${r.unpaid_orders} طلب)`, omr(r.unpaid_amount)) +
-    tile('طلبات ملغاة', r.cancelled);
+// ======================= أدوات الرسم =======================
+// نسبة التغيّر مقارنة بقيمة سابقة. lowerIsBetter للإلغاءات
+function delta(cur, prev, label = 'عن الفترة السابقة', lowerIsBetter = false) {
+  cur = Number(cur) || 0; prev = Number(prev) || 0;
+  if (!prev && !cur) return `<div class="delta flat">— ${label}</div>`;
+  if (!prev) return `<div class="delta up">▲ جديد ${label}</div>`;
+  const pct = Math.round((cur - prev) / prev * 100);
+  if (pct === 0) return `<div class="delta flat">= ${label}</div>`;
+  const good = lowerIsBetter ? pct < 0 : pct > 0;
+  return `<div class="delta ${good ? 'up' : 'down'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% ${label}</div>`;
+}
+function tile(k, v, extra = '', cls = '') { return `<div class="tile ${cls}"><div class="k">${k}</div><div class="v num">${v}</div>${extra}</div>`; }
 
-  // الرسم البياني: كل الأيام في الفترة حتى لو كانت صفراً
-  const days = []; for (let d = from; d <= to && days.length < 92; d = addDays(d, 1)) days.push(d);
-  const map = Object.fromEntries(r.by_day.map(x => [x.day, x]));
-  const card = document.getElementById('chartCard');
-  card.classList.toggle('hidden', days.length < 2);
-  const max = Math.max(...days.map(d => Number(map[d]?.amount || 0)), 0.001);
+// أعمدة رأسية بلون واحد مع تلميح عند المرور
+function bars(el, xel, data, labelEvery = 1) {
+  const max = Math.max(...data.map(d => d.v), 0.001);
+  el.innerHTML = data.map(d => `<div class="bar" data-tip="${esc(d.tip)}"><span style="height:${(d.v / max) * 100}%"></span></div>`).join('');
+  xel.innerHTML = data.map((d, k) => `<div>${k % labelEvery === 0 ? esc(d.x) : ''}</div>`).join('');
   const tip = document.getElementById('tip');
-  document.getElementById('chart').innerHTML = days.map(d => {
-    const v = Number(map[d]?.amount || 0), c = map[d]?.count || 0;
-    return `<div class="bar" data-tip="${d}: ${omr(v)} — ${c} طلب"><span style="height:${(v / max) * 100}%"></span></div>`;
-  }).join('');
-  const step = Math.ceil(days.length / 10);
-  document.getElementById('xlabels').innerHTML = days.map((d, k) => `<div>${k % step === 0 ? d.slice(5) : ''}</div>`).join('');
-  document.querySelectorAll('#chart .bar').forEach(b => {
+  el.querySelectorAll('.bar').forEach(b => {
     b.onmousemove = e => { tip.textContent = b.dataset.tip; tip.style.left = e.clientX + 12 + 'px'; tip.style.top = e.clientY - 34 + 'px'; tip.classList.remove('hidden'); };
     b.onmouseleave = () => tip.classList.add('hidden');
+    b.onclick = () => toast(b.dataset.tip);
   });
+}
+// أشرطة أفقية مع القيمة مكتوبة
+function hbars(el, rows, fmt = v => omr(v), empty = 'لا توجد بيانات') {
+  if (!rows.length) { el.innerHTML = `<div class="muted small">${empty}</div>`; return; }
+  const max = Math.max(...rows.map(r => Number(r.v)), 0.001);
+  el.innerHTML = rows.map(r => `<div class="hb"><span>${esc(r.label)}</span><div class="track"><div class="fill" style="width:${Number(r.v) / max * 100}%"></div></div>
+    <span class="val num">${fmt(r.v)}${r.extra ? ` <small class="muted">${r.extra}</small>` : ''}</span></div>`).join('');
+}
+const HEAT = ['#f7f0e7', '#ead6c2', '#d2ad8c', '#b07c55', '#7d4e30', '#3a281f'];
 
-  const total = Number(r.total_sales) || 1;
-  const pct = v => (Number(v) / total * 100).toFixed(0) + '%';
-  document.getElementById('byPay').innerHTML = '<tr><th>الطريقة</th><th>المبلغ</th><th>النسبة</th></tr>' +
-    (Object.entries(r.by_payment).map(([k, v]) => `<tr><td>${PAY_LABELS[k] || k}</td><td class="num">${omr(v)}</td><td class="num">${pct(v)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">لا توجد مبيعات</td></tr>');
-  document.getElementById('byType').innerHTML = '<tr><th>النوع</th><th>الطلبات</th><th>المبلغ</th></tr>' +
-    (Object.entries(r.by_type).map(([k, v]) => `<tr><td>${TYPE_LABELS[k]}</td><td class="num">${v.count}</td><td class="num">${omr(v.amount)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">لا توجد مبيعات</td></tr>');
-  document.getElementById('topItems').innerHTML = '<tr><th>#</th><th>الصنف</th><th>الكمية</th><th>المبلغ</th></tr>' +
-    (r.top_items.map((x, k) => `<tr><td>${k + 1}</td><td>${esc(x.name)}</td><td class="num">${x.qty}</td><td class="num">${omr(x.amount)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا توجد مبيعات</td></tr>');
+// ======================= الآن =======================
+async function loadLive() {
+  const { data: r, error } = await sb.rpc('live_status');
+  if (error) return toast(errMsg(error), 'error');
+  document.getElementById('liveUpdated').textContent = 'آخر تحديث ' + fmtTime(new Date());
+  document.getElementById('acceptToggle').checked = r.accepting;
+  document.getElementById('acceptLabel').textContent = r.accepting ? 'نستقبل الطلبات' : 'الطلبات متوقفة';
+
+  document.getElementById('liveKpis').innerHTML =
+    tile('مبيعات اليوم حتى الآن', omr(r.sales), delta(r.sales, r.sales_y, 'عن أمس بنفس الوقت') + delta(r.sales, r.sales_w, 'عن نفس اليوم الأسبوع الماضي'), 'hero') +
+    tile('طلبات اليوم', r.orders, delta(r.orders, r.orders_y, 'عن أمس بنفس الوقت')) +
+    tile('متوسط وقت التحضير', r.prep_avg != null ? r.prep_avg + ' د' : '—', `<div class="sub">من الطلب حتى جاهز</div>`) +
+    tile('غير مدفوع اليوم', omr(r.unpaid_amount), r.unpaid_delivered ? `<div class="delta down">${r.unpaid_delivered} طلب سُلّم دون دفع</div>` : '<div class="sub">لا يوجد طلب مُسلَّم غير مدفوع</div>');
+
+  const st = (icon, label, n, alert) => `<div class="st ${alert && n ? 'alert' : ''}"><span style="font-size:1.4rem">${icon}</span><div><b class="num">${n}</b><div class="small">${label}</div></div></div>`;
+  document.getElementById('liveStatus').innerHTML = st('🆕', 'جديد', r.new) + st('⏳', 'قيد التحضير', r.preparing) + st('✅', 'جاهز للتسليم', r.ready) +
+    st('🐢', 'متأخر +15 د', r.late, true) + st('🙋', 'نداءات مفتوحة', r.service_open, true) + st('✖', 'ملغي اليوم', r.cancelled, true);
+
+  const al = [];
+  if (!r.accepting) al.push(['⛔', '<b>استقبال الطلبات متوقف</b> — الزبائن لا يستطيعون الطلب الآن.']);
+  if (r.late) al.push(['🐢', `<b>${r.late} طلب متأخر</b> أكثر من 15 دقيقة ولم يجهز بعد.`]);
+  if (r.unpaid_delivered) al.push(['💸', `<b>${r.unpaid_delivered} طلب سُلِّم دون تسجيل الدفع</b> — راجع الكاشير.`]);
+  if (r.service_open) al.push(['🙋', `<b>${r.service_open} نداء من الطاولات</b> بانتظار الرد.`]);
+  if (r.out_of_stock.length) al.push(['📦', `<b>أصناف نفدت:</b> ${r.out_of_stock.map(esc).join('، ')}`]);
+  if (r.cancelled >= 3) al.push(['✖', `<b>${r.cancelled} طلبات ملغاة اليوم</b> — راجع الأسباب في سجل النشاط.`]);
+  document.getElementById('liveAlerts').innerHTML = al.length ? al.map(([i, t]) => `<li><span class="ic">${i}</span><span>${t}</span></li>`).join('')
+    : '<li><span class="ic">✅</span><span>كل شيء تحت السيطرة، لا توجد تنبيهات.</span></li>';
+
+  hbars(document.getElementById('liveCash'), [
+    { label: '💵 نقداً', v: r.cash }, { label: '💳 بطاقة', v: r.card }, { label: '📲 تحويل', v: r.transfer }].filter(x => x.v > 0), omr, 'لم يُحصَّل شيء اليوم بعد');
+  hbars(document.getElementById('liveTop'), r.top_today.map(x => ({ label: x.name, v: x.qty })), v => v + ' ×', 'لا طلبات اليوم بعد');
+
+  document.getElementById('liveFeed').innerHTML = r.recent.map(o => `<div class="row-o"><span class="no num">${o.order_no}</span>
+    <div style="flex:1;min-width:0"><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.items || '')}</div>
+    <div class="small muted">${TYPE_LABELS[o.order_type]} ${esc(o.table_label || o.car_plate || '')} · ${fmtTime(o.created_at)}</div></div>
+    <div style="text-align:left"><div class="num" style="font-weight:800">${omr(o.total)}</div><span class="badge ${o.status}">${STATUS_LABELS[o.status]}</span></div></div>`).join('')
+    || '<div class="empty">لا طلبات اليوم بعد</div>';
+
+  const map = Object.fromEntries(r.by_hour.map(x => [x.h, x]));
+  const hrs = [...Array(24).keys()];
+  bars(document.getElementById('liveHours'), document.getElementById('liveHoursX'),
+    hrs.map(h => ({ x: hourLabel(h), v: Number(map[h]?.amount || 0), tip: `${hourLabel(h)}: ${omr(map[h]?.amount || 0)} — ${map[h]?.count || 0} طلب` })), 3);
+}
+
+async function toggleAccepting(e) {
+  const v = e.target.checked;
+  if (!v && !confirm('إيقاف استقبال الطلبات؟ لن يستطيع الزبائن الطلب من المنيو.')) { e.target.checked = true; return; }
+  const { error } = await sb.from('settings').update({ accepting_orders: v }).eq('id', 1);
+  if (error) { e.target.checked = !v; return toast(errMsg(error), 'error'); }
+  toast(v ? 'تم تشغيل استقبال الطلبات' : 'تم إيقاف استقبال الطلبات', 'success'); loadLive();
+}
+
+// ======================= التحليلات =======================
+async function loadAnalytics() {
+  const [from, to] = range();
+  const { data: r, error } = await sb.rpc('analytics_report', { p_from: from, p_to: to });
+  if (error) return toast(errMsg(error), 'error');
+  const k = r.kpi, p = r.prev, per = r.days === 1 ? 'عن اليوم السابق' : r.days === 2 ? 'عن اليومين السابقين' : r.days <= 10 ? `عن الـ${r.days} أيام السابقة` : `عن الـ${r.days} يوماً السابقة`;
+  document.getElementById('printTitle').textContent = `${settings.cafe_name} — تقرير من ${from} إلى ${to}`;
+  const cancelRate = k.all_orders ? Math.round(k.cancelled / k.all_orders * 100) : 0;
+  document.getElementById('kpis').innerHTML =
+    tile('إجمالي المبيعات', omr(k.sales), delta(k.sales, p.sales, per), 'hero') +
+    tile('الطلبات المدفوعة', k.orders, delta(k.orders, p.orders, per)) +
+    tile('متوسط الفاتورة', omr(k.avg), delta(k.avg, p.avg, per)) +
+    tile('القطع المباعة', k.items, delta(k.items, p.items, per)) +
+    tile('الإلغاءات', `${k.cancelled} <small>(${cancelRate}%)</small>`, delta(k.cancelled, p.cancelled, per, true) + `<div class="sub">قيمتها ${omr(k.cancelled_amount)}</div>`) +
+    tile('غير مدفوع', omr(k.unpaid), `<div class="sub">${k.unpaid_orders} طلب</div>`) +
+    (Number(k.vat) > 0 ? tile('الضريبة المحصّلة', omr(k.vat)) : '');
+
+  // المبيعات اليومية
+  const days = []; for (let d = from; d <= to && days.length < 92; d = addDays(d, 1)) days.push(d);
+  const dm = Object.fromEntries(r.by_day.map(x => [x.day, x]));
+  document.getElementById('chartCard').classList.toggle('hidden', days.length < 2);
+  bars(document.getElementById('chart'), document.getElementById('xlabels'), days.map(d => ({
+    x: d.slice(5), v: Number(dm[d]?.amount || 0),
+    tip: `${DAYS[new Date(d + 'T12:00:00Z').getUTCDay()]} ${d}: ${omr(dm[d]?.amount || 0)} — ${dm[d]?.count || 0} طلب` })), Math.ceil(days.length / 10));
+
+  // ساعات الذروة
+  const hm = Object.fromEntries(r.by_hour.map(x => [x.h, x]));
+  bars(document.getElementById('hourChart'), document.getElementById('hourX'), [...Array(24).keys()].map(h => ({
+    x: hourLabel(h), v: hm[h]?.count || 0, tip: `${hourLabel(h)}: ${hm[h]?.count || 0} طلب — ${omr(hm[h]?.amount || 0)}` })), 3);
+
+  // خريطة الأيام × الساعات
+  const cell = {}; let hmax = 0;
+  r.heat.forEach(x => { cell[x.dow + '-' + x.h] = x.count; hmax = Math.max(hmax, x.count); });
+  const step = v => !v ? 0 : Math.min(5, 1 + Math.floor((v / hmax) * 4.999));
+  let html = '<div></div>' + [...Array(24).keys()].map(h => `<div class="hl">${h % 3 === 0 ? hourLabel(h) : ''}</div>`).join('');
+  for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+    html += `<div class="lab">${DAYS[d]}</div>` + [...Array(24).keys()].map(h => {
+      const v = cell[d + '-' + h] || 0;
+      return `<div class="c" style="background:${HEAT[step(v)]}" title="${DAYS[d]} ${hourLabel(h)}: ${v} طلب"></div>`;
+    }).join('');
+  }
+  document.getElementById('heat').innerHTML = html;
+  document.getElementById('heatLegend').innerHTML = 'أقل ' + HEAT.map(c => `<i style="background:${c}"></i>`).join('') + ' أكثر <span style="margin-inline-start:8px">(مرّر على أي مربع لعدد الطلبات)</span>';
+
+  hbars(document.getElementById('byCat'), r.by_category.map(x => ({ label: x.name, v: x.amount, extra: x.qty + ' قطعة' })));
+  const sales = Number(k.sales) || 1, pct = v => Math.round(Number(v) / sales * 100) + '%';
+  hbars(document.getElementById('byType'), Object.entries(r.by_type).map(([t, x]) => ({ label: TYPE_LABELS[t], v: x.amount, extra: `${x.count} طلب · ${pct(x.amount)}` })));
+  hbars(document.getElementById('byPay'), Object.entries(r.by_payment).map(([t, x]) => ({ label: PAY_LABELS[t] || t, v: x.amount, extra: pct(x.amount) })));
+  hbars(document.getElementById('topQty'), r.top_items.map(x => ({ label: x.name, v: x.qty, extra: omr(x.amount) })), v => v + ' ×');
+  hbars(document.getElementById('topRev'), r.top_revenue.map(x => ({ label: x.name, v: x.amount, extra: x.qty + ' ×' })));
+
+  const t = r.timing;
+  document.getElementById('timing').innerHTML =
+    tile('متوسط حتى الجاهزية', t.to_ready_avg != null ? t.to_ready_avg + ' د' : '—') +
+    tile('متوسط حتى التسليم', t.to_deliver_avg != null ? t.to_deliver_avg + ' د' : '—') +
+    tile('أبطأ طلب', t.to_ready_max != null ? t.to_ready_max + ' د' : '—') +
+    tile('تأخر +15 د', t.measured ? Math.round(t.late / t.measured * 100) + '%' : '—', `<div class="sub">${t.late} من ${t.measured} طلب</div>`);
+  hbars(document.getElementById('cancelReasons'), r.cancel_reasons.map(x => ({ label: x.reason, v: x.count })), v => v + ' طلب', 'لا توجد إلغاءات 👏');
+
+  document.getElementById('staffPerf').innerHTML = '<tr><th>الموظف</th><th>طلبات</th><th>المبلغ</th><th>نقداً</th><th>بطاقة</th><th>تحويل</th></tr>' +
+    (r.staff.map(s => `<tr><td>${esc(s.name)}</td><td class="num">${s.count}</td><td class="num"><b>${omr(s.amount)}</b></td>
+      <td class="num">${omr(s.cash)}</td><td class="num">${omr(s.card)}</td><td class="num">${omr(s.transfer)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">لا يوجد</td></tr>');
+
+  const c = r.customers;
+  document.getElementById('custKpis').innerHTML = tile('زبائن بأرقام هواتف', c.with_phone) +
+    tile('زبائن عائدون', c.returning, `<div class="sub">${c.with_phone ? Math.round(c.returning / c.with_phone * 100) : 0}% طلبوا أكثر من مرة</div>`);
+  document.getElementById('topCust').innerHTML = '<tr><th>الزبون</th><th>الهاتف</th><th>طلبات</th><th>المبلغ</th></tr>' +
+    (c.top.map(x => `<tr><td>${esc(x.name || '—')}</td><td class="num"><a href="https://wa.me/968${esc(String(x.phone).replace(/\D/g, '').replace(/^968/, ''))}" target="_blank" rel="noopener">${esc(x.phone)}</a></td>
+      <td class="num">${x.count}</td><td class="num">${omr(x.amount)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا يوجد زبائن بأرقام هواتف في هذه الفترة</td></tr>');
+  document.getElementById('slow').innerHTML = r.slow_items.length ? r.slow_items.map(n => `<span>${esc(n)}</span>`).join('') : '<span>كل الأصناف بيعت 👏</span>';
+
+  // ملخص تلقائي بالكلمات
+  const ins = [];
+  if (Number(p.sales) > 0) { const g = Math.round((k.sales - p.sales) / p.sales * 100); ins.push(g >= 0 ? `📈 المبيعات ارتفعت <b>${g}%</b> ${per}.` : `📉 المبيعات انخفضت <b>${-g}%</b> ${per}.`); }
+  const bestDay = [...r.by_day].sort((a, b) => b.amount - a.amount)[0];
+  if (bestDay && days.length > 1) ins.push(`🏅 أفضل يوم: <b>${DAYS[new Date(bestDay.day + 'T12:00:00Z').getUTCDay()]} ${bestDay.day}</b> بمبيعات ${omr(bestDay.amount)}.`);
+  const peak = [...r.by_hour].sort((a, b) => b.count - a.count)[0];
+  if (peak) ins.push(`⏰ ساعة الذروة: <b>${hourLabel(peak.h)}</b> (${peak.count} طلب) — تأكد من جاهزية الطاقم في هذا الوقت.`);
+  if (r.by_category[0]) ins.push(`☕ القسم الأقوى: <b>${esc(r.by_category[0].name)}</b> بنسبة ${pct(r.by_category[0].amount)} من المبيعات.`);
+  if (r.top_items[0]) ins.push(`🏆 الصنف الأكثر طلباً: <b>${esc(r.top_items[0].name)}</b> (${r.top_items[0].qty} مرة).`);
+  if (t.measured && t.late / t.measured > .2) ins.push(`🐢 ${Math.round(t.late / t.measured * 100)}% من الطلبات تجاوزت 15 دقيقة — متوسط التحضير ${t.to_ready_avg} د.`);
+  if (cancelRate >= 5) ins.push(`✖ نسبة الإلغاء ${cancelRate}% — أكثر سبب: <b>${esc(r.cancel_reasons[0]?.reason || '')}</b>.`);
+  if (r.slow_items.length) ins.push(`🐢 ${r.slow_items.length} صنف لم يُبع في هذه الفترة.`);
+  if (Number(k.unpaid) > 0) ins.push(`💸 مبالغ غير محصّلة: <b>${omr(k.unpaid)}</b> في ${k.unpaid_orders} طلب.`);
+  document.getElementById('insights').innerHTML = (ins.length ? ins : ['لا توجد مبيعات في هذه الفترة بعد.']).map(x => `<li>${x}</li>`).join('');
+}
+
+// ======================= سجل النشاط =======================
+const LOG_ICONS = { payment: '💵', cancel: '✖', delete: '🗑', refund: '⚠', price: '🏷', stock: '📦', menu: '🍽', settings: '⚙', staff: '👥' };
+async function loadActivity() {
+  const [from, to] = range();
+  const start = new Date(from + 'T00:00:00+04:00').toISOString(), end = new Date(addDays(to, 1) + 'T00:00:00+04:00').toISOString();
+  let q = sb.from('activity_log').select('*').gte('created_at', start).lt('created_at', end).order('created_at', { ascending: false }).limit(500);
+  if (logKind) q = q.in('kind', logKind.split(','));
+  const { data, error } = await q;
+  if (error) return toast(errMsg(error), 'error');
+  document.getElementById('logCount').textContent = data.length + ' حدث';
+  document.getElementById('logList').innerHTML = data.map(x => `<div class="log-item ${x.severity}"><span class="ic">${LOG_ICONS[x.kind] || '•'}</span>
+    <div style="flex:1"><div class="msg">${esc(x.message)}</div><div class="small muted">${esc(x.actor_name || '')} · ${fmtDateTime(x.created_at)}</div></div></div>`).join('')
+    || '<div class="empty">لا توجد أحداث في هذه الفترة</div>';
 }
 
 // ======================= سجل الطلبات =======================
