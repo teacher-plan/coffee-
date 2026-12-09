@@ -239,13 +239,15 @@
 
   <section id="tab-staff" class="hidden">
     <div class="card">
-      <h3>إضافة موظف</h3>
-      <p class="muted small">1) يفتح الموظف صفحة الدخول ويضغط "إنشاء حساب موظف" ثم يؤكد بريده.<br>2) أضف بريده هنا وحدد دوره (كاشير / محاسب / مدير).</p>
+      <h3>➕ إضافة موظف</h3>
+      <p class="muted small">أنشئ للموظف اسم مستخدم وكلمة مرور، ثم أعطه إياهما ليدخل مباشرة من صفحة الدخول. لا يحتاج إلى بريد إلكتروني.</p>
       <div class="row" style="align-items:flex-end">
-        <div style="flex:2;min-width:200px"><label>البريد الإلكتروني</label><input id="sEmail" type="email" dir="ltr"></div>
-        <div style="flex:2;min-width:160px"><label>الاسم</label><input id="sName"></div>
-        <div style="flex:1;min-width:120px"><label>الدور</label><select id="sRole"><option value="cashier">كاشير</option><option value="accountant">محاسب</option><option value="admin">مدير</option></select></div>
-        <button class="btn primary" onclick="addStaff()">إضافة</button>
+        <div style="flex:2;min-width:160px"><label for="sName">اسم الموظف</label><input id="sName" maxlength="60" placeholder="مثال: علي"></div>
+        <div style="flex:2;min-width:150px"><label for="sUser">اسم المستخدم (إنجليزي)</label><input id="sUser" dir="ltr" maxlength="30" autocomplete="off" autocapitalize="none" placeholder="ali"></div>
+        <div style="flex:2;min-width:150px"><label for="sPass">كلمة المرور</label>
+          <div class="row" style="gap:6px;flex-wrap:nowrap"><input id="sPass" dir="ltr" autocomplete="off" style="flex:1"><button type="button" class="btn sm" onclick="genPass()" title="توليد كلمة مرور">🎲</button></div></div>
+        <div style="flex:1;min-width:120px"><label for="sRole">الدور</label><select id="sRole"><option value="cashier">كاشير</option><option value="accountant">محاسب</option><option value="admin">مدير</option></select></div>
+        <button class="btn primary" onclick="addStaff()">إنشاء الحساب</button>
       </div>
     </div>
     <div class="card" style="margin-top:14px"><h3>الموظفون</h3><div class="table-wrap"><table id="staffTable"></table></div></div>

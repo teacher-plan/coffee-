@@ -503,12 +503,15 @@ async function deleteTable(id, label) {
 async function loadStaff() {
   const { data, error } = await sb.from('staff').select('*').order('created_at');
   if (error) return toast(errMsg(error), 'error');
-  document.getElementById('staffTable').innerHTML = '<tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>الحالة</th></tr>' +
-    data.map(s => `<tr><td>${esc(s.full_name)}</td><td class="num small">${esc(s.email || '')}</td>
+  staffList = data;
+  document.getElementById('staffTable').innerHTML = '<tr><th>الاسم</th><th>اسم المستخدم</th><th>الدور</th><th>الحالة</th><th></th></tr>' +
+    data.map(s => `<tr><td>${esc(s.full_name)}</td>
+      <td class="num" dir="ltr" style="text-align:inherit">${s.username ? '<b>' + esc(s.username) + '</b>' : `<span class="small muted">${esc(s.email || '')}</span>`}</td>
       <td><select style="width:auto" onchange="updateStaff('${s.user_id}', {role: this.value})" ${s.user_id === me.user_id ? 'disabled' : ''}>
         ${Object.entries(ROLE_LABELS).map(([k, v]) => `<option value="${k}" ${k === s.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td>${s.user_id === me.user_id ? '<span class="badge paid">أنت</span>' :
-        `<label class="check"><input type="checkbox" ${s.active ? 'checked' : ''} onchange="updateStaff('${s.user_id}', {active: this.checked})"> نشط</label>`}</td></tr>`).join('');
+        `<label class="check"><input type="checkbox" ${s.active ? 'checked' : ''} onchange="updateStaff('${s.user_id}', {active: this.checked})"> نشط</label>`}</td>
+      <td>${s.user_id === me.user_id ? '' : `<button class="btn sm" onclick="resetStaffPass('${s.user_id}')">🔑 كلمة مرور جديدة</button>`}</td></tr>`).join('');
 }
 
 async function updateStaff(uid, patch) {
@@ -516,13 +519,53 @@ async function updateStaff(uid, patch) {
   toast(error ? errMsg(error) : 'تم التحديث', error ? 'error' : 'success');
 }
 
+function randomPass() {
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(8));
+  return Array.from(r, x => a[x % a.length]).join('');
+}
+function genPass() { document.getElementById('sPass').value = randomPass(); }
+
+// بطاقة بيانات الدخول لتسليمها للموظف
+function showCredentials(name, username, pass) {
+  const url = new URL('login.html', location.href).href;
+  const text = `بيانات دخول ${name} — ${settings.cafe_name || 'غراوس'}\nالرابط: ${url}\nاسم المستخدم: ${username}\nكلمة المرور: ${pass}`;
+  openModal(`<h2>✅ بيانات دخول الموظف</h2>
+    <p class="muted small">انسخها وأرسلها للموظف، فلن تظهر كلمة المرور مرة أخرى.</p>
+    <div class="card" style="background:var(--brand-soft);line-height:2">
+      <div>👤 <b>${esc(name)}</b></div>
+      <div>🔗 <span dir="ltr" class="small">${esc(url)}</span></div>
+      <div>اسم المستخدم: <b dir="ltr">${esc(username)}</b></div>
+      <div>كلمة المرور: <b dir="ltr">${esc(pass)}</b></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="credCopy">📋 نسخ</button>
+      <a class="btn" target="_blank" href="https://wa.me/?text=${encodeURIComponent(text)}">واتساب</a>
+      <span class="spacer"></span><button class="btn" onclick="closeModal()">تم</button></div>`);
+  document.getElementById('credCopy').onclick = () => navigator.clipboard.writeText(text).then(() => toast('تم النسخ', 'success'), () => toast('انسخ البيانات يدوياً', 'error'));
+}
+
 async function addStaff() {
-  const email = document.getElementById('sEmail').value.trim(), name = document.getElementById('sName').value.trim();
-  if (!email || !name) return toast('أدخل البريد والاسم', 'error');
-  const { error } = await sb.rpc('admin_add_staff', { p_email: email, p_full_name: name, p_role: document.getElementById('sRole').value });
+  const v = id => document.getElementById(id).value.trim();
+  const name = v('sName'), username = v('sUser').toLowerCase(), pass = v('sPass'), role = v('sRole');
+  if (!name) return toast('أدخل اسم الموظف', 'error');
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username)) return toast('اسم المستخدم: 3 أحرف إنجليزية أو أرقام على الأقل، بدون مسافات', 'error');
+  if (pass.length < 6) return toast('كلمة المرور 6 أحرف على الأقل', 'error');
+  const { error } = await sb.rpc('admin_create_staff', { p_username: username, p_password: pass, p_full_name: name, p_role: role });
   if (error) return toast(errMsg(error), 'error');
-  document.getElementById('sEmail').value = document.getElementById('sName').value = '';
-  toast('تمت إضافة الموظف', 'success'); loadStaff();
+  ['sName', 'sUser', 'sPass'].forEach(id => document.getElementById(id).value = '');
+  loadStaff(); showCredentials(name, username, pass);
+}
+
+let staffList = [];
+async function resetStaffPass(uid) {
+  const st = staffList.find(x => x.user_id === uid); if (!st) return;
+  const name = st.full_name, username = st.username;
+  const pass = prompt(`كلمة المرور الجديدة لـ ${name} (6 أحرف على الأقل):`, randomPass());
+  if (pass === null) return;
+  if (pass.trim().length < 6) return toast('كلمة المرور 6 أحرف على الأقل', 'error');
+  const { error } = await sb.rpc('admin_set_staff_password', { p_user_id: uid, p_password: pass.trim() });
+  if (error) return toast(errMsg(error), 'error');
+  showCredentials(name, username || '—', pass.trim());
 }
 
 // ======================= الإعدادات =======================

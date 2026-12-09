@@ -29,12 +29,12 @@
 
     <!-- تسجيل الدخول -->
     <form id="loginForm">
-      <label for="email">البريد الإلكتروني</label>
-      <input id="email" type="email" required autocomplete="username" dir="ltr">
+      <label for="email">اسم المستخدم</label>
+      <input id="email" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" placeholder="مثال: ali">
       <label for="pass">كلمة المرور</label>
       <input id="pass" type="password" required autocomplete="current-password" dir="ltr">
       <button class="btn primary block" style="margin-top:16px">دخول</button>
-      <div class="switch"><button type="button" onclick="show('forgot')">نسيت كلمة المرور؟</button></div>
+      <div class="switch"><button type="button" onclick="message('🔑 نسيت كلمة المرور؟ اطلب من المدير تعيين كلمة مرور جديدة لك من لوحة الإدارة ← الموظفين.')">نسيت كلمة المرور؟</button></div>
     </form>
 
     <!-- إنشاء حساب -->
@@ -99,7 +99,7 @@ function show(m) {
   document.getElementById('setupNote').classList.toggle('hidden', hasAdmin);
   document.getElementById('staffNote').classList.toggle('hidden', !hasAdmin);
   document.getElementById('switchBox').innerHTML = m === 'login'
-    ? `<button type="button" onclick="show('signup')">${hasAdmin ? 'ليس لديك حساب؟ إنشاء حساب موظف' : '⭐ إنشاء حساب المدير'}</button>`
+    ? (hasAdmin ? `<span class="small muted">ليس لديك حساب؟ يُنشئه لك المدير من لوحة الإدارة.</span>` : `<button type="button" onclick="show('signup')">⭐ إنشاء حساب المدير</button>`)
     : m === 'reset' ? '' : `<button type="button" onclick="show('login')">العودة لتسجيل الدخول</button>`;
 }
 
@@ -138,12 +138,14 @@ sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') show('reset');
 document.getElementById('loginForm').onsubmit = async e => {
   e.preventDefault();
   const btn = e.submitter; btn.disabled = true;
-  const { data, error } = await sb.auth.signInWithPassword({
-    email: document.getElementById('email').value.trim(), password: document.getElementById('pass').value });
+  // اسم المستخدم يتحول إلى البريد الداخلي؛ ومن لديه بريد حقيقي يكتبه كما هو
+  let login = document.getElementById('email').value.trim().toLowerCase();
+  if (!login.includes('@')) login += '@staff.graos';
+  const { data, error } = await sb.auth.signInWithPassword({ email: login, password: document.getElementById('pass').value });
   btn.disabled = false;
   if (error) {
     if (/not confirmed/i.test(error.message)) return message('لم يتم تأكيد البريد بعد. افتح رسالة التأكيد في بريدك أولاً.');
-    return toast(error.message === 'Invalid login credentials' ? 'البريد أو كلمة المرور غير صحيحة' : errMsg(error), 'error');
+    return toast(error.message === 'Invalid login credentials' ? 'اسم المستخدم أو كلمة المرور غير صحيحة' : errMsg(error), 'error');
   }
   go(data.user);
 };
