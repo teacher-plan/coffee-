@@ -360,7 +360,8 @@ async function deleteCategory(id) {
 function editItem(id) {
   const i = items.find(x => x.id === id) || { name: '', description: '', price: '', image_url: '', category_id: +document.getElementById('itemCatFilter').value || cats[0]?.id, sort_order: 0, available: true, active: true };
   openModal(`<h2>${id ? 'تعديل صنف' : 'صنف جديد'}</h2>
-    <label>الاسم</label><input id="iName" value="${esc(i.name)}">
+    <div class="row"><div style="flex:1;min-width:160px"><label>الاسم</label><input id="iName" value="${esc(i.name)}"></div>
+      <div style="flex:1;min-width:160px"><label>الاسم بالإنجليزية (لشاشة الكاشير)</label><input id="iNameEn" dir="ltr" value="${esc(i.name_en || '')}" placeholder="e.g. Iced Latte"></div></div>
     <label>القسم</label><select id="iCat"><option value="">بدون قسم</option>${cats.map(c => `<option value="${c.id}" ${c.id === i.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
     <div class="row"><div style="flex:1"><label>السعر (ر.ع.)</label><input id="iPrice" type="number" step="0.001" min="0" value="${i.price}" dir="ltr" placeholder="1.500"></div>
       <div style="flex:1"><label>الترتيب</label><input id="iSort" type="number" value="${i.sort_order}"></div></div>
@@ -432,7 +433,7 @@ async function removeStoredImage(url) {
 
 async function saveItem(id) {
   const v = k => document.getElementById(k).value.trim();
-  const row = { name: v('iName'), category_id: +v('iCat') || null, price: Number(v('iPrice')), sort_order: +v('iSort') || 0,
+  const row = { name: v('iName'), name_en: v('iNameEn') || null, category_id: +v('iCat') || null, price: Number(v('iPrice')), sort_order: +v('iSort') || 0,
     description: v('iDesc') || null, image_url: v('iImg') || null,
     available: document.getElementById('iAvail').checked, active: document.getElementById('iActive').checked };
   if (!row.name) return toast('أدخل اسم الصنف', 'error');
@@ -473,9 +474,9 @@ async function loadTables() {
   const card = (title, sub, url, extra = '') => `<div class="qr-card"><div class="coaster"></div><img class="qlogo" src="assets/img/logo.png" alt="">${qrSVG(url)}<div class="t">${title}</div>
     <div class="small muted">${sub}</div>${extra}</div>`;
   document.getElementById('qrGrid').innerHTML =
-    card('☕ اطلب من غراوس', 'رمز موحّد — طاولة أو سيارة أو سفري', base + 'menu.html') +
+    card('☕ اطلب من غراوس', settings.takeaway_enabled ? 'رمز موحّد — طاولة أو سيارة أو سفري' : 'رمز موحّد — طاولة أو سيارة', base + 'menu.html') +
     card('🚗 اطلب من سيارتك', esc(settings.cafe_name), base + 'menu.html?type=car') +
-    card('🥡 طلب سفري', esc(settings.cafe_name), base + 'menu.html?type=takeaway') +
+    (settings.takeaway_enabled ? card('🥡 طلب سفري', esc(settings.cafe_name), base + 'menu.html?type=takeaway') : '') +
     data.map(t => card('🪑 طاولة ' + esc(t.label), 'امسح الرمز للطلب', base + 'menu.html?table=' + encodeURIComponent(t.label),
       `<div class="row no-print" style="justify-content:center;margin-top:8px">
         <a class="btn sm" target="_blank" href="${base}menu.html?table=${encodeURIComponent(t.label)}">فتح</a>

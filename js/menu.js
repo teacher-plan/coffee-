@@ -1,4 +1,4 @@
-// صفحة المنيو للزبائن: menu.html?table=5  أو  menu.html?type=car  أو  menu.html?type=takeaway
+// صفحة المنيو للزبائن: menu.html (يختار الزبون)  أو  menu.html?table=5  أو  menu.html?type=car
 const params = new URLSearchParams(location.search);
 // رابط واحد للجميع: إن لم يحدد الرابط نوع الطلب نسأل الزبون عند الدخول ونتذكر اختياره في هذه الزيارة
 const savedMode = JSON.parse(sessionStorage.getItem('orderMode') || 'null');
@@ -29,7 +29,11 @@ async function init() {
   document.getElementById('q').addEventListener('input', e => filterMenu(e.target.value));
   document.getElementById('closedMsg').classList.toggle('hidden', s.accepting_orders);
   renderWhere(); renderFeatured(); renderMenu(); renderCartBar(); showLastOrder();
-  if (!fromLink && !savedMode && s.accepting_orders) openModeChooser();
+  // نوع طلب معطّل (مثل رابط سفري قديم) → نسأل الزبون من جديد
+  const enabled = { dine_in: s.dine_in_enabled, car: s.car_enabled, takeaway: s.takeaway_enabled };
+  const badType = state.type && !enabled[state.type];
+  if (badType) { state.type = ''; sessionStorage.removeItem('orderMode'); renderWhere(); }
+  if ((badType || (!fromLink && !savedMode)) && s.accepting_orders) openModeChooser();
 }
 
 // ---------- اختيار طريقة الطلب (طاولة / سيارة / سفري) ----------

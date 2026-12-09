@@ -36,6 +36,9 @@
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
   .stat .v{font-size:1.2rem;font-weight:800}
+  html[dir=ltr] .order ul{padding:0 0 0 18px}
+  html[dir=ltr] th,html[dir=ltr] td{text-align:left}
+  #langBtn{font-weight:800;min-width:44px}
 </style>
 </head>
 <body>
@@ -43,13 +46,14 @@
   <img class="logo" src="assets/img/logo-light.png" alt="GRAOS"><span class="brand" id="cafeName">الكاشير</span>
   <span class="small" id="who"></span>
   <span class="spacer"></span>
-  <button class="btn sm install-btn hidden" onclick="installApp()">📲 تثبيت التطبيق</button>
+  <button class="btn sm install-btn hidden" onclick="installApp()" data-i18n="install">📲 تثبيت التطبيق</button>
+  <button class="btn sm" id="langBtn" onclick="toggleLang()" title="Language / اللغة">EN</button>
   <button class="btn sm" id="soundBtn" onclick="enableSound()">🔔 تفعيل التنبيهات</button>
-  <a class="btn sm" href="menu.html?type=takeaway" target="_blank">＋ طلب جديد</a>
-  <button class="btn sm" onclick="openStock()">📦 توفر الأصناف</button>
-  <a class="btn sm hidden" id="adminLink" href="admin.html">لوحة الإدارة</a>
+  <a class="btn sm" href="menu.html" target="_blank" data-i18n="newOrder">＋ طلب جديد</a>
+  <button class="btn sm" onclick="openStock()" data-i18n="stock">📦 توفر الأصناف</button>
+  <a class="btn sm hidden" id="adminLink" href="admin.html" data-i18n="admin">لوحة الإدارة</a>
   <button class="btn sm" onclick="changePassword()" title="تغيير كلمة المرور">🔑</button>
-  <button class="btn sm" onclick="signOut()">خروج</button>
+  <button class="btn sm" onclick="signOut()" data-i18n="logout">خروج</button>
 </div></header>
 <div class="coaster no-print"></div>
 
@@ -57,33 +61,33 @@
   <div class="svc-bar" id="svcBar" style="margin-bottom:12px"></div>
   <div class="row" style="margin-bottom:12px">
     <div class="tabs" id="filterTabs">
-      <button class="active" data-f="all">الكل</button><button data-f="dine_in">🪑 طاولات</button>
-      <button data-f="car">🚗 سيارات</button><button data-f="takeaway">🥡 سفري</button>
+      <button class="active" data-f="all" data-i18n="fAll">الكل</button><button data-f="dine_in" data-i18n="fTables">🪑 طاولات</button>
+      <button data-f="car" data-i18n="fCars">🚗 سيارات</button><button data-f="takeaway" id="fTakeaway" class="hidden" data-i18n="fTakeaway">🥡 سفري</button>
     </div>
-    <span class="spacer"></span><span class="small muted" id="liveState">● جارٍ الاتصال…</span>
+    <span class="spacer"></span><span class="small muted" id="liveState" data-i18n="connecting">● جارٍ الاتصال…</span>
   </div>
   <div class="board">
-    <section class="col"><h2>🆕 جديد <span class="count" id="c-new">0</span></h2><div class="col-body" id="col-new"></div></section>
-    <section class="col"><h2>⏳ قيد التحضير <span class="count" id="c-preparing">0</span></h2><div class="col-body" id="col-preparing"></div></section>
-    <section class="col"><h2>✅ جاهز للتسليم <span class="count" id="c-ready">0</span></h2><div class="col-body" id="col-ready"></div></section>
+    <section class="col"><h2><span data-i18n="colNew">🆕 جديد</span> <span class="count" id="c-new">0</span></h2><div class="col-body" id="col-new"></div></section>
+    <section class="col"><h2><span data-i18n="colPrep">⏳ قيد التحضير</span> <span class="count" id="c-preparing">0</span></h2><div class="col-body" id="col-preparing"></div></section>
+    <section class="col"><h2><span data-i18n="colReady">✅ جاهز للتسليم</span> <span class="count" id="c-ready">0</span></h2><div class="col-body" id="col-ready"></div></section>
   </div>
 
   <div class="card" style="margin-top:20px">
-    <div class="row"><h2>صندوق اليوم</h2><span class="spacer"></span><span class="muted small" id="todayLabel"></span></div>
+    <div class="row"><h2 data-i18n="till">صندوق اليوم</h2><span class="spacer"></span><span class="muted small" id="todayLabel"></span></div>
     <div class="stats" id="cashStats"></div>
   </div>
 
   <div class="card" style="margin-top:14px">
-    <h2>طلبات اليوم المنتهية</h2>
-    <div class="table-wrap"><table><thead><tr><th>#</th><th>النوع</th><th>الوقت</th><th>الإجمالي</th><th>الحالة</th><th>الدفع</th><th></th></tr></thead>
+    <h2 data-i18n="doneToday">طلبات اليوم المنتهية</h2>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th data-i18n="thType">النوع</th><th data-i18n="thTime">الوقت</th><th data-i18n="thTotal">الإجمالي</th><th data-i18n="thStatus">الحالة</th><th data-i18n="thPay">الدفع</th><th></th></tr></thead>
     <tbody id="doneRows"></tbody></table></div>
   </div>
 </main>
 
 <div class="modal-bg hidden" id="stockModal" onclick="if(event.target===this)this.classList.add('hidden')">
-  <div class="modal"><div class="row"><h2>توفر الأصناف</h2><span class="spacer"></span>
+  <div class="modal"><div class="row"><h2 data-i18n="stockTitle">توفر الأصناف</h2><span class="spacer"></span>
     <button class="btn sm" onclick="document.getElementById('stockModal').classList.add('hidden')">✕</button></div>
-    <p class="muted small">الصنف غير المتوفر يظهر للزبائن "نفد" ولا يمكن طلبه.</p>
+    <p class="muted small" data-i18n="stockHint">الصنف غير المتوفر يظهر للزبائن "نفد" ولا يمكن طلبه.</p>
     <div id="stockList"></div></div>
 </div>
 

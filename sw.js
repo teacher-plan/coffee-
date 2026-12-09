@@ -1,5 +1,5 @@
 // عامل الخدمة لتطبيق غراوس: تحميل أسرع، يعمل عند ضعف الشبكة، وإشعارات الكاشير
-const VERSION = 'graos-v6';
+const VERSION = 'graos-v7';
 const SHELL = [
   './', 'index.html', 'menu.html', 'track.html', 'login.html', 'cashier.html', 'admin.html',
   'css/style.css', 'js/common.js', 'js/menu.js', 'js/cashier.js', 'js/admin.js', 'js/supabase-config.js',
