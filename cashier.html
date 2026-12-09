@@ -6,8 +6,12 @@
 <meta name="theme-color" content="#3a281f">
 <title>شاشة الكاشير</title>
 <link rel="icon" href="assets/img/favicon.png">
-<link rel="apple-touch-icon" href="assets/img/icon-180.png">
-<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/img/staff-180.png">
+<link rel="manifest" href="manifest-staff.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="إدارة غراوس">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .board{display:grid;gap:14px;grid-template-columns:1fr}
@@ -39,7 +43,8 @@
   <img class="logo" src="assets/img/logo-light.png" alt="GRAOS"><span class="brand" id="cafeName">الكاشير</span>
   <span class="small" id="who"></span>
   <span class="spacer"></span>
-  <button class="btn sm" id="soundBtn" onclick="enableSound()">🔔 تفعيل التنبيه الصوتي</button>
+  <button class="btn sm install-btn hidden" onclick="installApp()">📲 تثبيت التطبيق</button>
+  <button class="btn sm" id="soundBtn" onclick="enableSound()">🔔 تفعيل التنبيهات</button>
   <a class="btn sm" href="menu.html?type=takeaway" target="_blank">＋ طلب جديد</a>
   <button class="btn sm" onclick="openStock()">📦 توفر الأصناف</button>
   <a class="btn sm hidden" id="adminLink" href="admin.html">لوحة الإدارة</a>

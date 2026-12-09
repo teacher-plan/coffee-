@@ -20,6 +20,7 @@ async function init() {
       el.textContent = st === 'SUBSCRIBED' ? '● متصل — التحديث لحظي' : '● إعادة الاتصال…';
       el.style.color = st === 'SUBSCRIBED' ? 'var(--ok)' : 'var(--warn)';
     });
+  updateAlertBtn();
   setInterval(reload, 30000);       // احتياط في حال انقطع الاتصال اللحظي
   setInterval(render, 60000);       // تحديث عدّاد الدقائق
 }
@@ -37,7 +38,10 @@ async function reload() {
   orders = o.data; services = s.data || [];
   const newIds = orders.filter(x => x.status === 'new').map(x => x.id);
   const fresh = known ? newIds.filter(id => !known.has(id)) : [];
-  if (known && (fresh.length || services.some(r => !known.has('s' + r.id)))) beep();
+  const freshSvc = known ? services.filter(r => !known.has('s' + r.id)) : [];
+  const freshCars = orders.filter(x => fresh.includes(x.id) && x.order_type === 'car');
+  if (freshCars.length) { carHorn(); freshCars.forEach(notifyCar); }
+  else if (fresh.length || freshSvc.length) beep();
   known = new Set([...orders.map(x => x.id), ...services.map(r => 's' + r.id)]);
   render(fresh);
 }
@@ -137,20 +141,74 @@ async function doneService(id) {
   services = services.filter(r => r.id !== id); render();
 }
 
-// ---------- التنبيه الصوتي ----------
-function enableSound() {
+// ---------- التنبيهات: صوت + إشعارات النظام لطلبات السيارات ----------
+let wakeLock = null;
+async function enableSound() {
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-  audioCtx.resume(); beep();
-  const b = document.getElementById('soundBtn'); b.textContent = '🔔 التنبيه مفعّل'; b.disabled = true;
+  audioCtx.resume();
+  let perm = 'unsupported';
+  if ('Notification' in window) {
+    perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+  }
+  keepAwake();
+  localStorage.setItem('cashierAlerts', '1');
+  if (perm === 'granted') {
+    showNote('✅ تم تفعيل الإشعارات', 'ستصلك رسالة على هذا الجهاز مع كل طلب سيارة جديد', 'test');
+    toast('تم تفعيل الصوت والإشعارات ✅', 'success');
+  } else if (perm === 'denied') {
+    toast('الإشعارات محظورة من إعدادات المتصفح — فعّلها من إعدادات الموقع. الصوت يعمل.', 'error');
+  } else {
+    toast('تم تفعيل الصوت ✅ (هذا المتصفح لا يدعم الإشعارات — ثبّت التطبيق لتفعيلها)');
+  }
+  beep();
+  updateAlertBtn();
+}
+function updateAlertBtn() {
+  const b = document.getElementById('soundBtn'); if (!b) return;
+  const notif = 'Notification' in window && Notification.permission === 'granted';
+  const sound = audioCtx && audioCtx.state === 'running';
+  b.textContent = sound && notif ? '🔔 التنبيهات مفعّلة' : notif ? '🔔 اضغط لتفعيل الصوت' : '🔔 تفعيل التنبيهات';
+  b.classList.toggle('primary', !(sound && notif));
+}
+// منع إطفاء الشاشة أثناء العمل (إن كان الجهاز يدعم ذلك)
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => wakeLock = null); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && localStorage.getItem('cashierAlerts')) keepAwake(); });
+
+async function showNote(title, body, tag, data = {}) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body, tag, renotify: true, requireInteraction: tag !== 'test', lang: 'ar', dir: 'rtl',
+    icon: 'assets/img/staff-192.png', badge: 'assets/img/staff-192.png', vibrate: [200, 100, 200, 100, 400],
+    data: { url: 'cashier.html', ...data } };
+  try {
+    const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
+    if (reg) return await reg.showNotification(title, opts);
+  } catch (e) {}
+  try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); n.close(); }; } catch (e) {}
+}
+function notifyCar(o) {
+  const items = [...(o.order_items || [])].sort((a, b) => a.id - b.id).map(i => i.qty + '× ' + i.item_name).join('، ');
+  const car = [o.car_plate && 'لوحة ' + o.car_plate, o.car_color].filter(Boolean).join(' — ');
+  showNote(`🚗 طلب سيارة جديد #${o.order_no}`, `${car}\n${items}\nالإجمالي: ${omr(o.total)}`, 'order-' + o.id, { id: o.id });
+}
+
+function tone(freq, start, dur, vol = 0.25, type = 'sine') {
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq; o.connect(g); g.connect(audioCtx.destination);
+  const t = audioCtx.currentTime + start;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.start(t); o.stop(t + dur);
 }
 function beep() {
   if (!audioCtx) return;
-  [0, 0.25, 0.5].forEach(t => {
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
-    g.gain.setValueAtTime(0.25, audioCtx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + t + 0.2);
-    o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + 0.2);
-  });
+  [0, 0.25, 0.5].forEach(t => tone(880, t, 0.2));
+}
+// نغمة مميزة لطلبات السيارات (بوق مزدوج)
+function carHorn() {
+  if (!audioCtx) return;
+  [0, 0.45].forEach(t => { tone(440, t, 0.32, 0.22, 'square'); tone(554, t, 0.32, 0.15, 'square'); });
+  [1.0, 1.2, 1.4].forEach(t => tone(988, t, 0.15));
 }
 
 // ---------- توفر الأصناف ----------

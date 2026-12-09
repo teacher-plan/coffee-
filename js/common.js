@@ -77,3 +77,39 @@ function printReceipt(order, items, settings) {
   <script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}<\/script></body></html>`);
   w.document.close();
 }
+
+// ===== التطبيق (PWA): تسجيل عامل الخدمة + زر تثبيت اختياري =====
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+let installEvt = null;
+function isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function refreshInstallButtons() {
+  const show = !isStandalone() && (installEvt || isIOS());
+  document.querySelectorAll('.install-btn').forEach(b => b.classList.toggle('hidden', !show));
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; refreshInstallButtons(); });
+window.addEventListener('appinstalled', () => { installEvt = null; refreshInstallButtons(); toast('تم تثبيت التطبيق ✅ ستجده في شاشة التطبيقات', 'success'); });
+document.addEventListener('DOMContentLoaded', refreshInstallButtons);
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; refreshInstallButtons(); return; }
+  if (isIOS()) {
+    let m = document.getElementById('iosInstall');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'iosInstall'; m.className = 'modal-bg';
+      m.innerHTML = `<div class="modal" style="max-width:380px;text-align:center">
+        <img src="assets/img/${document.querySelector('link[rel=manifest]')?.href.includes('staff') ? 'staff' : 'icon'}-180.png" alt="" style="width:84px;height:84px;border-radius:20px;margin:0 auto 10px;display:block">
+        <h3>تثبيت التطبيق على الآيفون</h3>
+        <ol style="text-align:right;line-height:2;padding-right:20px;margin:10px 0">
+          <li>افتح الصفحة في متصفح <b>Safari</b></li>
+          <li>اضغط زر المشاركة <b>⬆︎</b> أسفل الشاشة</li>
+          <li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b></li>
+          <li>اضغط <b>«إضافة»</b> — تظهر أيقونة غراوس بين تطبيقاتك</li>
+        </ol>
+        <button class="btn primary" style="width:100%" onclick="this.closest('.modal-bg').remove()">فهمت</button></div>`;
+      m.addEventListener('click', e => { if (e.target === m) m.remove(); });
+      document.body.appendChild(m);
+    }
+  }
+}

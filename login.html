@@ -6,8 +6,12 @@
 <meta name="theme-color" content="#3a281f">
 <title>دخول الموظفين</title>
 <link rel="icon" href="assets/img/favicon.png">
-<link rel="apple-touch-icon" href="assets/img/icon-180.png">
-<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/img/staff-180.png">
+<link rel="manifest" href="manifest-staff.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="إدارة غراوس">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .switch{text-align:center;margin-top:14px}
@@ -65,6 +69,10 @@
 
     <div class="note hidden" id="msg"></div>
     <div class="switch" id="switchBox"></div>
+  </div>
+  <div class="center install-btn hidden" style="margin-top:14px">
+    <button class="btn" onclick="installApp()">📲 ثبّت تطبيق «إدارة غراوس» على جهازك</button>
+    <div class="small muted" style="margin-top:6px">اختياري — النظام يعمل من المتصفح أيضاً</div>
   </div>
 </main>
 <script src="js/vendor/supabase.js"></script>

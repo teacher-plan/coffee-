@@ -8,6 +8,10 @@
 <link rel="icon" href="assets/img/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/icon-180.png">
 <link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="غراوس">
 <link rel="stylesheet" href="css/style.css">
 <style>
   body{padding-bottom:96px}
@@ -116,7 +120,7 @@
 <section class="feat-wrap hidden" id="featBox"><h2 class="section-title container" style="padding-bottom:0;margin-bottom:0">من مفضّلات غراوس</h2><div class="feat" id="featured"></div></section>
 <nav class="cats"><div class="searchbar"><input id="q" type="search" placeholder="ابحث في المنيو… لاتيه، ماتشا، كرواسون" autocomplete="off"></div><div class="tabs" id="catTabs"></div></nav>
 <main class="container" id="menuBox"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></main>
-<footer class="brand-foot"><img src="assets/img/logo.png" alt=""><div id="footInfo"></div></footer>
+<footer class="brand-foot"><img src="assets/img/logo.png" alt=""><div id="footInfo"></div><button class="btn sm install-btn hidden" style="margin-top:10px" onclick="installApp()">📲 أضف غراوس إلى شاشة هاتفك</button></footer>
 
 <div class="cartbar hidden" id="cartBar">
   <button class="btn primary" onclick="openCart()"><span>عرض السلة (<span id="cartCount">0</span>)</span><span class="num" id="cartTotal"></span></button>

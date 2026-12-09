@@ -6,8 +6,12 @@
 <meta name="theme-color" content="#3a281f">
 <title>لوحة الإدارة</title>
 <link rel="icon" href="assets/img/favicon.png">
-<link rel="apple-touch-icon" href="assets/img/icon-180.png">
-<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/img/staff-180.png">
+<link rel="manifest" href="manifest-staff.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="إدارة غراوس">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -89,6 +93,7 @@
   <img class="logo" src="assets/img/logo-light.png" alt="GRAOS"><span class="brand" id="cafeName">لوحة الإدارة</span>
   <span class="small" id="who"></span>
   <span class="spacer"></span>
+  <button class="btn sm install-btn hidden" onclick="installApp()">📲 تثبيت التطبيق</button>
   <a class="btn sm hidden" id="cashierLink" href="cashier.html">شاشة الكاشير</a>
   <button class="btn sm" onclick="signOut()">خروج</button>
 </div></header>
