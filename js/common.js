@@ -113,3 +113,24 @@ async function installApp() {
     }
   }
 }
+
+// ===== تغيير كلمة المرور للموظف الحالي =====
+function changePassword() {
+  const m = document.createElement('div'); m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal" style="max-width:400px">
+    <h2>🔑 تغيير كلمة المرور</h2>
+    <label for="np1">كلمة المرور الجديدة</label><input id="np1" type="password" dir="ltr" minlength="8" autocomplete="new-password">
+    <label for="np2">أعد كتابتها</label><input id="np2" type="password" dir="ltr" autocomplete="new-password">
+    <div class="small muted" style="margin-top:6px">8 أحرف على الأقل، ويفضّل خلط الأرقام والحروف</div>
+    <div class="row" style="margin-top:16px"><button class="btn primary" id="npSave">حفظ</button><button class="btn" id="npCancel">إلغاء</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#npCancel').onclick = () => m.remove();
+  m.querySelector('#npSave').onclick = async () => {
+    const a = m.querySelector('#np1').value, b = m.querySelector('#np2').value;
+    if (a.length < 8) return toast('كلمة المرور قصيرة (8 أحرف على الأقل)', 'error');
+    if (a !== b) return toast('كلمتا المرور غير متطابقتين', 'error');
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) return toast(errMsg(error), 'error');
+    m.remove(); toast('تم تغيير كلمة المرور ✅', 'success');
+  };
+}
