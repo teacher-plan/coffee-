@@ -3,57 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#6b3f22">
+<meta name="theme-color" content="#3a281f">
 <title>المنيو</title>
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  .hero{background:var(--brand);color:#fff;padding:18px 16px 14px}
-  .hero h1{font-size:1.4rem;margin:0}
-  .where{display:inline-block;margin-top:6px;background:rgba(255,255,255,.16);padding:3px 12px;border-radius:999px;font-weight:600;font-size:.9rem}
+  body{padding-bottom:96px}
+  .hero{text-align:center;padding:22px 16px 16px;position:relative}
+  .hero-logo{width:132px;height:auto;display:block;margin:0 auto}
+  .hero h1{font-size:1.7rem;margin:4px 0 0;color:var(--brand)}
+  .tagline{margin:4px auto 10px;max-width:420px;color:var(--brand-2);font-size:.95rem;font-weight:700}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+  .chip{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.82rem;font-weight:600;color:var(--ink);text-decoration:none}
+  .where{display:inline-block;margin-top:12px;background:var(--brand);color:#fff;padding:6px 16px;border-radius:999px;font-weight:800}
+  .svc{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  #lastOrder{margin-top:10px}
   .cats{position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 16px;border-bottom:1px solid var(--line)}
-  .section-title{margin:20px 0 10px;font-size:1.1rem}
+  .tabs button.active{background:var(--brand);border-color:var(--brand)}
+  .section-title{margin:22px 0 10px;font-size:1.35rem;display:flex;align-items:center;gap:8px}
+  .section-title::after{content:"";flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px)}
+  .feat-wrap{padding:6px 0 0}
+  .feat{display:flex;gap:12px;overflow-x:auto;padding:4px 16px 12px;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .feat::-webkit-scrollbar{display:none}
+  .fcard{flex:none;width:156px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;scroll-snap-align:start;box-shadow:var(--shadow);position:relative}
+  .fcard img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+  .fcard .b{padding:8px 10px 10px}
+  .fcard .n{font-weight:800;font-size:.92rem;line-height:1.3;min-height:2.4em}
+  .fcard .p{color:var(--brand-2);font-weight:800;font-size:.9rem}
+  .fcard .qty{position:absolute;top:8px;left:8px}
   .items{display:grid;gap:10px}
   @media(min-width:700px){.items{grid-template-columns:1fr 1fr}}
-  .item{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:10px}
-  .item.off{opacity:.5}
-  .thumb{width:72px;height:72px;border-radius:12px;background:var(--brand-soft);flex:none;display:flex;align-items:center;justify-content:center;font-size:1.8rem;overflow:hidden}
+  .item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px;box-shadow:var(--shadow)}
+  .item.off{opacity:.55}
+  .thumb{width:76px;height:76px;border-radius:14px;background:var(--rose);flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
   .thumb img{width:100%;height:100%;object-fit:cover}
+  .thumb img.mark{width:62%;height:auto;object-fit:contain;opacity:.55}
   .item .info{flex:1;min-width:0}
-  .item .name{font-weight:700}
-  .item .desc{color:var(--muted);font-size:.85rem}
-  .item .price{font-weight:700;color:var(--brand);margin-top:2px}
+  .item .name{font-weight:800}
+  .item .desc{color:var(--muted);font-size:.83rem}
+  .item .price{font-weight:800;color:var(--brand-2);margin-top:2px}
   .qty{display:flex;align-items:center;gap:6px}
-  .qty button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.2rem;font-weight:700;cursor:pointer;color:var(--brand)}
+  .qty button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:1.25rem;font-weight:800;cursor:pointer;color:var(--brand);line-height:1}
   .qty button.add{background:var(--brand);color:#fff;border-color:var(--brand)}
-  .qty span{min-width:20px;text-align:center;font-weight:700}
-  .cartbar{position:fixed;bottom:0;left:0;right:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);z-index:30}
-  .cartbar .btn{width:100%;max-width:560px;margin:0 auto;display:flex;justify-content:space-between;font-size:1.05rem;min-height:52px}
+  .qty span{min-width:20px;text-align:center;font-weight:800}
+  .fcard .qty span{background:var(--card);border-radius:999px;padding:0 6px}
+  .cartbar{position:fixed;bottom:0;left:0;right:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%);z-index:30}
+  .cartbar .btn{width:100%;max-width:560px;margin:0 auto;display:flex;justify-content:space-between;font-size:1.05rem;min-height:56px;border-radius:999px;box-shadow:0 8px 24px rgba(58,40,31,.3)}
   .typepick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .typepick button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 4px;font:inherit;font-weight:700;cursor:pointer}
+  .typepick button{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px 4px;font:inherit;font-weight:800;cursor:pointer;color:var(--ink)}
   .typepick button.active{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
   .typepick button .ic{font-size:1.5rem;display:block}
-  .cart-line{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+  .cart-line{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
   .cart-line input{margin-top:6px;padding:6px 10px;font-size:.85rem}
   .totals div{display:flex;justify-content:space-between;padding:3px 0}
-  .closed{background:var(--bad-soft);color:var(--bad);padding:12px 16px;font-weight:700;text-align:center}
-  .svc{display:flex;gap:8px;margin-top:10px}
-  .svc .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
-  body{padding-bottom:90px}
+  .closed{background:var(--bad-soft);color:var(--bad);padding:12px 16px;font-weight:800;text-align:center}
+  .modal h2{color:var(--brand)}
 </style>
 </head>
 <body>
-<header class="hero">
-  <h1 id="cafeName">...</h1>
-  <span class="where" id="whereLabel"></span>
+<header class="hero beans">
+  <img class="hero-logo" src="assets/img/logo.png" alt="GRAOS Coffee">
+  <h1 id="cafeName">غراوس كوفي</h1>
+  <p class="tagline" id="tagline"></p>
+  <div class="chips" id="infoRow"></div>
+  <span class="where hidden" id="whereLabel"></span>
   <div class="svc hidden" id="svcBox">
     <button class="btn sm" onclick="callService('waiter')">🙋 نداء النادل</button>
     <button class="btn sm" onclick="callService('bill')">🧾 طلب الحساب</button>
   </div>
-  <div id="lastOrder" class="hidden" style="margin-top:10px"></div>
+  <div id="lastOrder" class="hidden"></div>
 </header>
+<div class="coaster"></div>
 <div id="closedMsg" class="closed hidden">المقهى لا يستقبل طلبات حالياً</div>
+<section class="feat-wrap hidden" id="featBox"><h2 class="section-title container" style="padding-bottom:0;margin-bottom:0">من مفضّلات غراوس</h2><div class="feat" id="featured"></div></section>
 <nav class="cats"><div class="tabs" id="catTabs"></div></nav>
 <main class="container" id="menuBox"><div class="empty">جارٍ تحميل المنيو…</div></main>
+<footer class="brand-foot"><img src="assets/img/logo.png" alt=""><div id="footInfo"></div></footer>
 
 <div class="cartbar hidden" id="cartBar">
   <button class="btn primary" onclick="openCart()"><span>عرض السلة (<span id="cartCount">0</span>)</span><span class="num" id="cartTotal"></span></button>

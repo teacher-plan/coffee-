@@ -22,9 +22,37 @@ async function init() {
   for (const id of Object.keys(state.cart)) if (!itemById(id) || !itemById(id).available) delete state.cart[id];
   document.title = s.cafe_name + ' — المنيو';
   document.getElementById('cafeName').textContent = s.cafe_name;
+  renderInfo(s);
   document.getElementById('closedMsg').classList.toggle('hidden', s.accepting_orders);
   if (state.type === 'dine_in' && state.table) document.getElementById('svcBox').classList.remove('hidden');
-  renderWhere(); renderMenu(); renderCartBar(); showLastOrder();
+  renderWhere(); renderFeatured(); renderMenu(); renderCartBar(); showLastOrder();
+}
+
+// معلومات المقهى: الشعار النصي، الموقع، ساعات العمل، إنستغرام
+function renderInfo(s) {
+  document.getElementById('tagline').textContent = s.tagline || '';
+  const ig = (s.instagram || '').replace(/^@/, '');
+  const chips = [
+    s.address && `<span class="chip">📍 ${esc(s.address)}</span>`,
+    s.opening_hours && `<span class="chip">🕓 ${esc(s.opening_hours)}</span>`,
+    ig && `<a class="chip" href="https://instagram.com/${encodeURIComponent(ig)}" target="_blank" rel="noopener">📸 @${esc(ig)}</a>`,
+  ].filter(Boolean);
+  document.getElementById('infoRow').innerHTML = chips.join('');
+  document.getElementById('footInfo').innerHTML = [esc(s.cafe_name), s.phone && `<span class="num">${esc(s.phone)}</span>`, ig && '@' + esc(ig)].filter(Boolean).join(' • ');
+}
+
+// شريط الأصناف المميزة (التي لها صور)
+function renderFeatured() {
+  const list = state.items.filter(i => i.image_url && i.available);
+  document.getElementById('featBox').classList.toggle('hidden', !list.length);
+  document.getElementById('featured').innerHTML = list.map(i => {
+    const q = state.cart[i.id]?.qty || 0;
+    const ctl = !state.settings.accepting_orders ? '' : q
+      ? `<div class="qty"><button onclick="changeQty(${i.id},-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty(${i.id},1)" aria-label="زيادة">+</button></div>`
+      : `<div class="qty"><button class="add" onclick="changeQty(${i.id},1)" aria-label="إضافة">+</button></div>`;
+    return `<div class="fcard"><img src="${esc(i.image_url)}" alt="${esc(i.name)}" loading="lazy">${ctl}
+      <div class="b"><div class="n">${esc(i.name)}</div><div class="p num">${omr(i.price)}</div></div></div>`;
+  }).join('');
 }
 
 function renderWhere() {
@@ -33,6 +61,7 @@ function renderWhere() {
     : state.type === 'car' ? '🚗 الطلب من السيارة' : state.type === 'takeaway' ? '🥡 سفري' : '';
   el.classList.toggle('hidden', !el.textContent);
 }
+
 
 function renderMenu() {
   const box = document.getElementById('menuBox');
@@ -48,7 +77,7 @@ function renderMenu() {
 
 function itemHTML(i) {
   const q = state.cart[i.id]?.qty || 0;
-  const img = i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">` : '☕';
+  const img = i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">` : '<img class="mark" src="assets/img/mark.png" alt="">';
   const ctl = !i.available ? '<span class="badge cancelled">نفد</span>'
     : !state.settings.accepting_orders ? ''
     : q ? `<div class="qty"><button onclick="changeQty(${i.id},-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty(${i.id},1)" aria-label="زيادة">+</button></div>`
@@ -71,6 +100,7 @@ function changeQty(id, d) {
   saveCart();
   const el = document.getElementById('item-' + id);
   if (el) el.outerHTML = itemHTML(itemById(id));
+  if (itemById(id).image_url) renderFeatured();
   renderCartBar();
   if (!document.getElementById('cartModal').classList.contains('hidden')) renderCart();
 }
@@ -171,7 +201,7 @@ function showLastOrder() {
   const mine = JSON.parse(localStorage.getItem('myOrders') || '[]').filter(x => Date.now() - x.t < 12 * 3600e3);
   if (!mine.length) return;
   const el = document.getElementById('lastOrder');
-  el.innerHTML = mine.slice(0, 2).map(m => `<a class="btn sm" style="color:#fff;border-color:rgba(255,255,255,.35)" href="track.html?id=${m.id}">📦 متابعة طلبي #${m.no}</a>`).join(' ');
+  el.innerHTML = mine.slice(0, 2).map(m => `<a class="btn sm" href="track.html?id=${m.id}">📦 متابعة طلبي #${m.no}</a>`).join(' ');
   el.classList.remove('hidden');
 }
 

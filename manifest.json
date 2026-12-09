@@ -1,0 +1,14 @@
+{
+  "name": "غراوس كوفي",
+  "short_name": "غراوس",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "menu.html",
+  "display": "standalone",
+  "background_color": "#f4ece1",
+  "theme_color": "#3a281f",
+  "icons": [
+    { "src": "assets/img/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

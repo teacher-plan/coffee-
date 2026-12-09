@@ -247,7 +247,7 @@ async function loadTables() {
   data.sort((a, b) => a.label.localeCompare(b.label, 'ar', { numeric: true }));
   const base = baseUrl();
   document.getElementById('baseUrl').textContent = base + 'menu.html';
-  const card = (title, sub, url, extra = '') => `<div class="qr-card">${qrSVG(url)}<div class="t">${title}</div>
+  const card = (title, sub, url, extra = '') => `<div class="qr-card"><div class="coaster"></div><img class="qlogo" src="assets/img/logo.png" alt="">${qrSVG(url)}<div class="t">${title}</div>
     <div class="small muted">${sub}</div>${extra}</div>`;
   document.getElementById('qrGrid').innerHTML =
     card('🚗 اطلب من سيارتك', esc(settings.cafe_name), base + 'menu.html?type=car') +

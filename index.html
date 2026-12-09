@@ -3,23 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6b3f22">
+<meta name="theme-color" content="#3a281f">
 <title>نظام طلبات المقهى</title>
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-<main class="container narrow" style="padding-top:50px">
-  <h1 class="center">☕ <span id="cafeName">نظام طلبات المقهى</span></h1>
-  <p class="center muted">اختر الصفحة</p>
+<body class="beans">
+<main class="container narrow" style="padding-top:34px;text-align:center">
+  <img src="assets/img/logo.png" alt="GRAOS Coffee" style="height:150px">
+  <h1 id="cafeName" style="font-size:2rem;margin-top:6px">غراوس كوفي</h1>
+  <p class="muted" id="tagline"></p>
+  <div class="card" style="padding:0;overflow:hidden;margin:18px 0">
+    <img src="assets/img/cold-brew.jpg" alt="" style="width:100%;height:240px;object-fit:cover;object-position:center 60%;display:block">
+    <div class="coaster"></div>
+  </div>
   <div class="grid">
-    <a class="card btn" style="padding:20px;font-size:1.1rem" href="menu.html">📱 المنيو (للزبائن)</a>
-    <a class="card btn" style="padding:20px;font-size:1.1rem" href="cashier.html">🧾 شاشة الكاشير</a>
-    <a class="card btn" style="padding:20px;font-size:1.1rem" href="admin.html">📊 لوحة الإدارة والمحاسب</a>
+    <a class="btn primary" style="padding:18px;font-size:1.1rem" href="menu.html?type=takeaway">📱 اطلب الآن من المنيو</a>
+    <a class="btn" style="padding:16px" href="cashier.html">🧾 شاشة الكاشير</a>
+    <a class="btn" style="padding:16px" href="admin.html">📊 لوحة الإدارة والمحاسب</a>
   </div>
 </main>
+<footer class="brand-foot" id="foot"></footer>
 <script src="js/vendor/supabase.js"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/common.js"></script>
-<script>loadSettings().then(s => { if (s.cafe_name) document.getElementById('cafeName').textContent = s.cafe_name; });</script>
+<script>loadSettings().then(s => {
+  if (s.cafe_name) document.getElementById('cafeName').textContent = s.cafe_name;
+  document.getElementById('tagline').textContent = s.tagline || '';
+  document.getElementById('foot').textContent = [s.address, s.opening_hours, s.instagram && '@' + s.instagram].filter(Boolean).join(' • ');
+});</script>
 </body>
 </html>

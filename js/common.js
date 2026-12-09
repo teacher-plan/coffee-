@@ -66,7 +66,7 @@ function printReceipt(order, items, settings) {
   <style>body{font-family:Tahoma,sans-serif;width:72mm;margin:0 auto;font-size:12px}h2,p{margin:4px 0;text-align:center}
   table{width:100%;border-collapse:collapse}td{padding:3px 0}td.l{text-align:left;direction:ltr}hr{border:0;border-top:1px dashed #000}
   .big{font-size:22px;font-weight:bold}</style></head><body>
-  <h2>${esc(settings.cafe_name || '')}</h2>${settings.phone ? `<p>${esc(settings.phone)}</p>` : ''}
+  <p><img src="${new URL('assets/img/logo.png', location.href).href}" style="height:70px;filter:grayscale(1)"></p><h2>${esc(settings.cafe_name || '')}</h2>${settings.phone ? `<p>${esc(settings.phone)}</p>` : ''}${settings.instagram ? `<p>@${esc(settings.instagram)}</p>` : ''}
   <hr><p class="big">طلب #${order.order_no}</p><p>${where}</p><p>${fmtDateTime(order.created_at)}</p><hr>
   <table>${items.map(i => `<tr><td>${i.qty} × ${esc(i.item_name || i.name)}${i.notes ? `<br><small>${esc(i.notes)}</small>` : ''}</td><td class="l">${Number(i.line_total).toFixed(3)}</td></tr>`).join('')}</table><hr>
   <table><tr><td>المجموع</td><td class="l">${Number(order.subtotal).toFixed(3)}</td></tr>

@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6b3f22">
+<meta name="theme-color" content="#3a281f">
 <title>دخول الموظفين</title>
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .switch{text-align:center;margin-top:14px}
@@ -13,10 +16,11 @@
   .note.setup{background:var(--warn-soft);color:var(--warn)}
 </style>
 </head>
-<body>
-<main class="container narrow" style="padding-top:50px">
-  <div class="card">
-    <h1 class="center" id="title">☕ دخول الموظفين</h1>
+<body class="beans">
+<main class="container narrow" style="padding-top:30px">
+  <img src="assets/img/logo.png" alt="GRAOS Coffee" style="height:120px;display:block;margin:0 auto 14px">
+  <div class="card" style="overflow:hidden;padding-top:0"><div class="coaster" style="margin:0 -16px 16px"></div>
+    <h1 class="center" id="title">دخول الموظفين</h1>
     <p class="center muted" id="subtitle">الإدارة • المحاسب • الكاشير</p>
 
     <!-- تسجيل الدخول -->
@@ -78,7 +82,7 @@ function show(m) {
   mode = m; message('');
   for (const f of ['login', 'signup', 'forgot', 'reset']) document.getElementById(f + 'Form').classList.toggle('hidden', f !== m);
   const titles = {
-    login: ['☕ دخول الموظفين', 'الإدارة • المحاسب • الكاشير'],
+    login: ['دخول الموظفين', 'الإدارة • المحاسب • الكاشير'],
     signup: hasAdmin ? ['إنشاء حساب موظف', ''] : ['إنشاء حساب المدير', 'إعداد النظام لأول مرة'],
     forgot: ['استعادة كلمة المرور', ''], reset: ['تعيين كلمة مرور جديدة', ''],
   }[m];

@@ -3,15 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6b3f22">
+<meta name="theme-color" content="#3a281f">
 <title>لوحة الإدارة</title>
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
   .tile{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
   .tile .k{color:var(--muted);font-size:.85rem;font-weight:600}
   .tile .v{font-size:1.5rem;font-weight:800;margin-top:2px}
-  .tile.hero{background:var(--brand);border-color:var(--brand);color:#fff}
+  .tile.hero{background:var(--brand) url("assets/img/beans.svg") center/180px;border-color:var(--brand);color:#fff}
   .tile.hero .k{color:rgba(255,255,255,.8)}
   .chart{position:relative;height:220px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line);padding-top:24px}
   .chart .bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;cursor:default;min-width:6px}
@@ -23,9 +26,11 @@
   .two{display:grid;gap:14px;grid-template-columns:1fr}
   @media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
   .qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
-  .qr-card{border:2px dashed var(--line);border-radius:14px;padding:14px;text-align:center;background:#fff;break-inside:avoid}
+  .qr-card{border:2px solid var(--line);border-radius:18px;padding:0 14px 14px;text-align:center;background:#fffaf3;break-inside:avoid;overflow:hidden}
+  .qr-card .coaster{margin:0 -14px 10px}
+  .qr-card .qlogo{height:58px;display:block;margin:0 auto 4px}
   .qr-card svg{width:150px;height:150px}
-  .qr-card .t{font-weight:800;font-size:1.1rem}
+  .qr-card .t{font-family:var(--display);font-size:1.3rem;color:var(--brand)}
   .print-head{display:none}
   @media print{
     body{background:#fff} .topbar,.tabs,.no-print{display:none!important}
@@ -36,12 +41,13 @@
 </head>
 <body>
 <header class="topbar"><div class="container">
-  <span class="brand" id="cafeName">لوحة الإدارة</span>
+  <img class="logo" src="assets/img/logo-light.png" alt="GRAOS"><span class="brand" id="cafeName">لوحة الإدارة</span>
   <span class="small" id="who"></span>
   <span class="spacer"></span>
   <a class="btn sm hidden" id="cashierLink" href="cashier.html">شاشة الكاشير</a>
   <button class="btn sm" onclick="signOut()">خروج</button>
 </div></header>
+<div class="coaster no-print"></div>
 
 <main class="container">
   <div class="tabs" id="tabs" style="margin-bottom:16px">
@@ -148,6 +154,9 @@
         <div class="row"><div style="flex:1"><label>الهاتف</label><input name="phone" dir="ltr"></div>
           <div style="flex:1"><label>ضريبة القيمة المضافة %</label><input name="vat_percent" type="number" step="0.01" min="0" max="100"></div></div>
         <label>العنوان</label><input name="address">
+        <label>عبارة المقهى (تظهر أعلى المنيو)</label><input name="tagline">
+        <div class="row"><div style="flex:1"><label>إنستغرام (بدون @)</label><input name="instagram" dir="ltr" placeholder="graos.om"></div>
+          <div style="flex:1"><label>ساعات العمل</label><input name="opening_hours"></div></div>
         <label>نص أسفل الإيصال</label><input name="receipt_footer">
         <label>رابط الموقع (لرموز QR) — اتركه فارغاً لاستخدام الرابط الحالي</label><input name="site_url" dir="ltr" placeholder="https://...">
         <label style="margin-top:16px">استقبال الطلبات</label>

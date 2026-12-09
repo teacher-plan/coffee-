@@ -3,23 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6b3f22">
+<meta name="theme-color" content="#3a281f">
 <title>متابعة الطلب</title>
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  .big-no{font-size:3rem;font-weight:800;color:var(--brand);line-height:1}
+  .big-no{font-family:var(--display);font-size:3.4rem;color:var(--brand);line-height:1.1}
   .steps{display:flex;justify-content:space-between;margin:22px 0 8px;position:relative}
   .steps::before{content:"";position:absolute;top:17px;right:12%;left:12%;height:3px;background:var(--line)}
   .step{flex:1;text-align:center;position:relative;font-size:.85rem;color:var(--muted)}
   .step .dot{width:36px;height:36px;border-radius:50%;background:#fff;border:3px solid var(--line);margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-weight:800}
   .step.done{color:var(--ink);font-weight:700}
   .step.done .dot{background:var(--brand);border-color:var(--brand);color:#fff}
-  .ready-msg{background:var(--ok);color:#fff;border-radius:var(--radius);padding:18px;text-align:center;font-size:1.25rem;font-weight:800}
+  .ready-msg{background:var(--ok);font-family:var(--display);font-weight:400;color:#fff;border-radius:var(--radius);padding:18px;text-align:center;font-size:1.25rem;font-weight:800}
   .line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
-<main class="container narrow" style="padding-top:24px">
+<header class="beans center" style="padding:18px 0 10px"><a href="menu.html" id="logoLink"><img src="assets/img/logo.png" alt="GRAOS Coffee" style="height:92px"></a></header>
+<div class="coaster"></div>
+<main class="container narrow" style="padding-top:18px">
   <div class="card center" id="box"><div class="empty">جارٍ التحميل…</div></div>
   <p class="center"><a class="btn" id="backBtn" href="menu.html">العودة إلى المنيو</a></p>
 </main>
@@ -31,7 +36,7 @@ const id = new URLSearchParams(location.search).get('id');
 let lastStatus = null, timer = null;
 // الرجوع لنفس المنيو (نفس الطاولة / السيارة)
 const ref = document.referrer && new URL(document.referrer, location.href);
-if (ref && ref.pathname.endsWith('menu.html')) document.getElementById('backBtn').href = 'menu.html' + ref.search;
+if (ref && ref.pathname.endsWith('menu.html')) document.getElementById('backBtn').href = document.getElementById('logoLink').href = 'menu.html' + ref.search;
 
 async function load() {
   const box = document.getElementById('box');

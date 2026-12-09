@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#6b3f22">
+<meta name="theme-color" content="#3a281f">
 <title>شاشة الكاشير</title>
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <style>
   .board{display:grid;gap:14px;grid-template-columns:1fr}
@@ -33,7 +36,7 @@
 </head>
 <body>
 <header class="topbar no-print"><div class="container">
-  <span class="brand" id="cafeName">الكاشير</span>
+  <img class="logo" src="assets/img/logo-light.png" alt="GRAOS"><span class="brand" id="cafeName">الكاشير</span>
   <span class="small" id="who"></span>
   <span class="spacer"></span>
   <button class="btn sm" id="soundBtn" onclick="enableSound()">🔔 تفعيل التنبيه الصوتي</button>
@@ -42,6 +45,7 @@
   <a class="btn sm hidden" id="adminLink" href="admin.html">لوحة الإدارة</a>
   <button class="btn sm" onclick="signOut()">خروج</button>
 </div></header>
+<div class="coaster no-print"></div>
 
 <main class="container">
   <div class="svc-bar" id="svcBar" style="margin-bottom:12px"></div>
