@@ -94,3 +94,8 @@ function sendToRawBT(bytes) {
 async function printReceiptDirect(order, items, settings) {
   sendToRawBT(canvasToEscPos(await receiptCanvas(order, items, settings)));
 }
+
+// فتح درج النقود الموصول بمنفذ الدرج في الطابعة (ESC p: الدبوس 2 ثم الدبوس 5 احتياطاً)
+function openCashDrawer() {
+  sendToRawBT(new Uint8Array([0x1B, 0x40, 0x1B, 0x70, 0x00, 0x19, 0xFA, 0x1B, 0x70, 0x01, 0x19, 0xFA]));
+}

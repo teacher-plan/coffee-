@@ -221,7 +221,12 @@ function pay(id, method) {
   // الدفع يُنهي الطلب مباشرة وينقله إلى طلبات اليوم المنتهية
   const patch = { payment_status: 'paid', payment_method: method };
   if (o.status !== 'new') patch.status = 'delivered';
-  update(id, patch).then(ok => { if (ok) { toast(t('payDone'), 'success'); if (patch.status) reload(); } });
+  update(id, patch).then(ok => {
+    if (!ok) return;
+    toast(t('payDone'), 'success');
+    if (method === 'cash' && localStorage.getItem('cashDrawer') === '1') openCashDrawer();   // فتح الدرج مع الدفع النقدي
+    if (patch.status) reload();
+  });
 }
 
 function cancelOrder(id) {
@@ -248,6 +253,12 @@ function openPrinter() {
       <span><b>${en ? 'Normal print window' : 'نافذة الطباعة العادية'}</b>
       <small>${en ? 'For a computer, or any device with a regular printer.' : 'للكمبيوتر أو أي جهاز بطابعة عادية.'}</small></span></label>
     <button class="btn primary block" style="margin-top:10px" onclick="testPrint()">${en ? '🧾 Test print' : '🧾 طباعة تجريبية'}</button>
+    <h3 style="margin-top:18px">${en ? '💵 Cash drawer' : '💵 درج النقود'}</h3>
+    <label class="check"><input type="checkbox" ${localStorage.getItem('cashDrawer') === '1' ? 'checked' : ''}
+      onchange="localStorage.setItem('cashDrawer', this.checked ? '1' : '0'); toast(this.checked ? '${en ? 'Drawer opens on cash payment' : 'سينفتح الدرج عند الدفع نقداً'}' : '${en ? 'Drawer off' : 'تم إيقاف فتح الدرج'}', 'success')">
+      ${en ? 'Open the drawer when paying cash' : 'افتح الدرج تلقائياً عند الدفع نقداً'}</label>
+    <button class="btn block" style="margin-top:6px" onclick="openCashDrawer()">${en ? 'Open drawer now (test)' : 'افتح الدرج الآن (تجربة)'}</button>
+    <p class="small muted">${en ? 'Works when the drawer cable is plugged into the printer (port marked DK or Cash Drawer), with direct print set up.' : 'يعمل عندما يكون سلك الدرج موصولاً بالطابعة (المنفذ المكتوب عليه DK أو Cash Drawer)، ومع إعداد الطباعة المباشرة.'}</p>
     <p class="small muted" style="margin-top:12px">${en
       ? 'First time: install RawBT from Google Play, choose Network, enter the printer IP with port 9100 and 80mm paper.'
       : 'أول مرة: ثبّت تطبيق RawBT من Google Play، واختر Network، واكتب عنوان IP الطابعة والمنفذ 9100، وعرض الورق 80mm.'}</p>`;
