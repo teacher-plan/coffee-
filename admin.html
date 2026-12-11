@@ -86,6 +86,14 @@
   .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);animation:pulse 1.6s infinite;margin-inline-end:4px}
   @keyframes pulse{50%{opacity:.3}}
   @media(max-width:600px){#who{display:none}.topbar .brand{font-size:1rem}}
+  /* تبويبات الإدارة: تلتف على الجوال بدل التمرير المخفي */
+  @media(max-width:700px){#tabs{flex-wrap:wrap;overflow:visible}#tabs button{flex:1 1 calc(50% - 8px);padding:9px 10px}}
+  /* خيارات الإعدادات: سطر كامل قابل للضغط */
+  #settingsForm .check{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;min-height:52px}
+  #settingsForm .check:has(input:checked){border-color:#b9d6a8;background:var(--ok-soft)}
+  #settingsForm .sec{font-family:var(--display);font-weight:400;font-size:1.15rem;color:var(--brand);margin:22px 0 4px;padding-top:14px;border-top:1px dashed var(--line)}
+  #settingsForm .save{position:sticky;bottom:12px;width:100%;min-height:52px;margin-top:18px;box-shadow:0 8px 20px rgba(58,40,31,.25)}
+  td select,td input{min-height:42px}
 </style>
 </head>
 <body>
@@ -93,10 +101,12 @@
   <img class="logo" src="assets/img/logo-light.png" alt="GRAOS"><span class="brand" id="cafeName">لوحة الإدارة</span>
   <span class="small" id="who"></span>
   <span class="spacer"></span>
+  <div class="top-actions">
   <button class="btn sm install-btn hidden" onclick="installApp()">📲 تثبيت التطبيق</button>
   <a class="btn sm hidden" id="cashierLink" href="cashier.html">شاشة الكاشير</a>
-  <button class="btn sm" onclick="changePassword()" title="تغيير كلمة المرور">🔑</button>
+  <button class="btn sm" onclick="changePassword()" title="تغيير كلمة المرور" aria-label="تغيير كلمة المرور">🔑 كلمة المرور</button>
   <button class="btn sm" onclick="signOut()">خروج</button>
+  </div>
 </div></header>
 <div class="coaster no-print"></div>
 
@@ -265,14 +275,14 @@
           <div style="flex:1"><label>ساعات العمل</label><input name="opening_hours"></div></div>
         <label>نص أسفل الإيصال</label><input name="receipt_footer">
         <label>رابط الموقع (لرموز QR) — اتركه فارغاً لاستخدام الرابط الحالي</label><input name="site_url" dir="ltr" placeholder="https://...">
-        <label style="margin-top:16px">استقبال الطلبات</label>
+        <div class="sec">استقبال الطلبات</div>
         <label class="check"><input type="checkbox" name="accepting_orders"> المقهى يستقبل الطلبات الآن</label>
         <label class="check"><input type="checkbox" name="dine_in_enabled"> الطلب من الطاولة</label>
         <label class="check"><input type="checkbox" name="car_enabled"> الطلب من السيارة</label>
         <label class="check"><input type="checkbox" name="takeaway_enabled"> الطلب السفري</label>
-        <label style="margin-top:16px">بيانات الزبون</label>
+        <div class="sec">بيانات الزبون</div>
         <label class="check"><input type="checkbox" name="require_phone"> رقم الهاتف إلزامي لإتمام الطلب</label>
-        <button class="btn primary" style="margin-top:16px">حفظ الإعدادات</button>
+        <button class="btn primary save">حفظ الإعدادات</button>
       </form>
     </div>
   </section>

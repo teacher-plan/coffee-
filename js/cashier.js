@@ -5,7 +5,7 @@ let lang = localStorage.getItem('cashierLang') || 'ar', enNames = {};
 // ---------- اللغة ----------
 const T = {
   ar: {
-    install: '📲 تثبيت التطبيق', newOrder: '＋ طلب جديد', stock: '📦 توفر الأصناف', admin: 'لوحة الإدارة', logout: 'خروج',
+    install: '📲 تثبيت التطبيق', newOrder: '＋ طلب جديد', stock: '📦 توفر الأصناف', admin: 'لوحة الإدارة', logout: 'خروج', pwd: '🔑 كلمة المرور',
     fAll: 'الكل', fTables: '🪑 طاولات', fCars: '🚗 سيارات', fTakeaway: '🥡 سفري', connecting: '● جارٍ الاتصال…',
     live: '● متصل — التحديث لحظي', reconnecting: '● إعادة الاتصال…',
     colNew: '🆕 جديد', colPrep: '⏳ قيد التحضير', colReady: '✅ جاهز للتسليم', till: 'صندوق اليوم', doneToday: 'طلبات اليوم المنتهية',
@@ -28,7 +28,7 @@ const T = {
     status: STATUS_LABELS, pay: PAY_LABELS, roles: ROLE_LABELS,
   },
   en: {
-    install: '📲 Install app', newOrder: '＋ New order', stock: '📦 Item stock', admin: 'Admin panel', logout: 'Log out',
+    install: '📲 Install app', newOrder: '＋ New order', stock: '📦 Item stock', admin: 'Admin panel', logout: 'Log out', pwd: '🔑 Password',
     fAll: 'All', fTables: '🪑 Tables', fCars: '🚗 Cars', fTakeaway: '🥡 Takeaway', connecting: '● Connecting…',
     live: '● Connected — live updates', reconnecting: '● Reconnecting…',
     colNew: '🆕 New', colPrep: '⏳ Preparing', colReady: '✅ Ready to serve', till: "Today's till", doneToday: "Today's completed orders",
@@ -164,8 +164,8 @@ function render(fresh = []) {
 }
 
 function payButtons(o) {
-  return `<span class="row" style="gap:4px"><button class="btn sm ok" onclick="pay('${o.id}','cash')">${t('cashBtn')}</button>
-    <button class="btn sm" onclick="pay('${o.id}','card')">${t('cardBtn')}</button><button class="btn sm" onclick="pay('${o.id}','transfer')">${t('transferBtn')}</button></span>`;
+  return `<div class="pay-grid"><button class="btn ok" onclick="pay('${o.id}','cash')">${t('cashBtn')}</button>
+    <button class="btn" onclick="pay('${o.id}','card')">${t('cardBtn')}</button><button class="btn" onclick="pay('${o.id}','transfer')">${t('transferBtn')}</button></div>`;
 }
 
 function cardHTML(o, isFresh) {
@@ -179,10 +179,10 @@ function cardHTML(o, isFresh) {
     ${o.notes ? `<div class="note">📝 ${esc(o.notes)}</div>` : ''}
     <div class="row"><b class="num">${money(o.total)}</b><span class="badge ${o.payment_status}">${o.payment_status === 'paid' ? t('paid') + ' · ' + t('pay')[o.payment_method] : t('unpaid')}</span></div>
     <div class="acts">
-      <button class="btn ${o.status === 'new' ? 'danger accept-btn' : 'sm primary'}" onclick="setStatus('${o.id}','${next[0]}')">${next[1]}</button>
+      <button class="btn main-act ${o.status === 'new' ? 'accept-btn' : 'primary'}" onclick="setStatus('${o.id}','${next[0]}')">${next[1]}</button>
       ${o.payment_status === 'unpaid' ? payButtons(o) : ''}
-      <button class="btn sm" onclick="printOrder('${o.id}')">${t('print')}</button>
-      ${o.status === 'new' ? `<button class="btn sm danger" onclick="cancelOrder('${o.id}')">${t('cancel')}</button>` : ''}
+      <div class="sub-acts"><button class="btn sm" onclick="printOrder('${o.id}')">${t('print')}</button>
+      ${o.status === 'new' ? `<span class="spacer"></span><button class="btn sm danger" onclick="cancelOrder('${o.id}')">${t('cancel')}</button>` : ''}</div>
     </div></div>`;
 }
 
