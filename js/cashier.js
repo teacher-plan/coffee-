@@ -74,6 +74,7 @@ function toggleLang() {
 // الدخول برابط الكاشير الثابت: cashier.html#u=اسم_المستخدم&k=المفتاح — بلا تسجيل دخول، والجلسة تبقى محفوظة على الجهاز
 async function cashierAccess() {
   const h = new URLSearchParams(location.hash.slice(1));
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);   // لا يبقى المفتاح في شريط العنوان
   const fail = () => { document.getElementById('noAccess').classList.remove('hidden'); document.getElementById('startShift')?.remove(); throw new Error('no access'); };
   const staffOf = async () => {
     const { data: { session } } = await sb.auth.getSession();
