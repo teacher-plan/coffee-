@@ -42,6 +42,7 @@ async function receiptCanvas(order, items, settings) {
     : order.order_type === 'car' ? 'سيارة ' + (order.car_plate || '') + (order.car_color ? ' — ' + order.car_color : '') : 'سفري';
   center(where, 28);
   if (order.order_type === 'car' && carEn(order) !== carAr(order)) { font(26, 700); x.direction = 'ltr'; x.textAlign = 'center'; y += 26 * 1.25; x.fillText('Car: ' + carEn(order), RECEIPT_W / 2, y); y += 5; }
+  if (order.customer_name || order.customer_phone) center([order.customer_name, order.customer_phone && 'هاتف ' + latinDigits(order.customer_phone)].filter(Boolean).join(' — '), 26, 700);
   center(fmtDateTime(order.created_at), 22, 500);
   line();
   items.forEach(i => row(`${i.qty} × ${i.item_name || i.name}`, Number(i.line_total).toFixed(3), 26, 700, i.notes || ''));
