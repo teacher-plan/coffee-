@@ -217,6 +217,7 @@ async function openCloseReport(day = workDay()) {
     <div class="rep-acts">
       <button class="btn wa" onclick="shareCloseReport()">إرسال على واتساب</button>
       <button class="btn" onclick="copyCloseReport()">📋 نسخ</button>
+      <button class="btn primary" onclick="downloadCloseReportPdf(this)">📄 ملف PDF</button>
       <button class="btn" onclick="printCloseReport()">🖨 طباعة</button>
       <button class="btn" onclick="closeModal()">إغلاق</button>
     </div>`);
