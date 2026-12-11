@@ -152,6 +152,10 @@
   .rep h4{margin:12px 0 2px;color:var(--brand-2)}
   .rep-acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}
   .rep-acts .wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff;grid-column:1/-1;min-height:54px;font-size:1.05rem}
+  .daily-card{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+  .daily-card .fi{font-size:1.6rem}
+  .daily-card.on{border-color:#b9d6a8;background:var(--ok-soft)}
+  @media(max-width:600px){#dailyActs{flex:1 1 100%}#dailyActs .btn{flex:1}}
   .attention{margin-top:14px;border-inline-start:5px solid var(--warn)}
   .attention.ok{border-inline-start-color:var(--ok)}
   .attention .alerts li{font-size:1.02rem}
@@ -223,6 +227,11 @@
       <div class="pays" id="tPays"></div>
     </div>
     <button class="btn close-btn" onclick="openCloseReport()">📋 تقرير إغلاق اليوم</button>
+    <div class="daily-card" id="dailyCard">
+      <span class="fi">🔔</span>
+      <div style="flex:1;min-width:0"><b id="dailyTitle">ملخص اليوم على جوالك</b><div class="small muted" id="dailySub">يصلك إشعار كل ليلة 1:30 ص بعد الإغلاق: المبيعات والنقد والأكثر طلباً.</div></div>
+      <div class="row" style="gap:6px" id="dailyActs"></div>
+    </div>
 
     <div class="card attention" id="attnCard">
       <h3 id="attnTitle">يحتاج انتباهك</h3>

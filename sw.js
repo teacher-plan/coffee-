@@ -1,5 +1,5 @@
 // عامل الخدمة لتطبيق غراوس: تحميل أسرع، يعمل عند ضعف الشبكة، وإشعارات الكاشير
-const VERSION = 'graos-v16';
+const VERSION = 'graos-v17';
 const SHELL = [
   './', 'index.html', 'menu.html', 'login.html', 'cashier.html', 'admin.html',
   'css/style.css', 'js/common.js', 'js/menu.js', 'js/cashier.js', 'js/admin.js', 'js/supabase-config.js',
@@ -47,19 +47,20 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   const target = new URL((e.notification.data && e.notification.data.url) || 'cashier.html', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    const open = list.find(c => c.url.split('?')[0] === target.split('?')[0]);
-    if (open) return open.focus();
+    const base = u => u.split(/[?#]/)[0];
+    const open = list.find(c => base(c.url) === base(target));
+    if (open) return (target.includes('#') && open.navigate ? open.navigate(target) : Promise.resolve(open)).then(c => (c || open).focus());
     return self.clients.openWindow(target);
   }));
 });
 
-// إشعار دفع من الخادم: طلب جديد لم يُستلم (يتكرر كل 20 ثانية حتى الاستلام)
+// إشعار دفع من الخادم: طلب جديد لم يُستلم (يتكرر كل 20 ثانية حتى الاستلام)، أو الملخص اليومي للمدير
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) {}
   e.waitUntil(self.registration.showNotification(d.title || '🔔 طلب جديد', {
-    body: d.body || '', tag: 'graos-new', renotify: true, requireInteraction: true,
-    vibrate: [400, 150, 400, 150, 400], icon: 'assets/img/staff-192.png', badge: 'assets/img/favicon.png',
+    body: d.body || '', tag: d.tag || 'graos-new', renotify: true, requireInteraction: d.sticky !== false,
+    vibrate: d.sticky === false ? [200] : [400, 150, 400, 150, 400], icon: 'assets/img/staff-192.png', badge: 'assets/img/favicon.png',
     data: { url: d.url || 'cashier.html' },
   }));
 });

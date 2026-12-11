@@ -274,7 +274,7 @@ async function subscribePush() {
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     const j = sub.toJSON();
     const { data: { session } } = await sb.auth.getSession();
-    await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: session.user.id });
+    await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: session.user.id, kind: 'orders' });
   } catch (e) { console.warn('push', e); }
 }
 // عند استلام كل الطلبات: إزالة إشعارات الطلبات الجديدة من شاشة الجهاز

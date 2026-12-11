@@ -28,6 +28,10 @@ async function init() {
     .subscribe();
   setInterval(() => { if (tab === 'live') loadLive(); }, 30000);
   showTab('live');
+  renderDaily();
+  // فتح تقرير الإغلاق من إشعار الملخص اليومي
+  const fromNote = () => { const m = location.hash.match(/^#close(?:=(\d{4}-\d{2}-\d{2}))?$/); if (m) { history.replaceState(null, '', location.pathname); showTab('live'); openCloseReport(m[1] || workDay()); } };
+  window.addEventListener('hashchange', fromNote); fromNote();
 }
 function liveRefresh() { if (tab !== 'live') return; clearTimeout(liveT); liveT = setTimeout(loadLive, 500); }
 
@@ -237,6 +241,57 @@ function printCloseReport() {
     <style>@page{margin:0}body{font-family:Tahoma,sans-serif;width:72mm;margin:0 auto;padding:4mm 0;font-size:12px;white-space:pre-wrap;line-height:1.6}</style></head>
     <body>${esc(closeReportText())}<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}<\/script></body></html>`);
   w.document.close();
+}
+
+// ======================= الملخص اليومي على الجوال =======================
+const pushKey = () => Uint8Array.from(atob(VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function dailyState() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return 'off';
+  const { data } = await sb.from('push_subscriptions').select('kind').eq('endpoint', sub.endpoint).maybeSingle();
+  return data?.kind === 'daily' ? 'on' : 'off';
+}
+async function renderDaily() {
+  const card = document.getElementById('dailyCard'); if (!card) return;
+  if (!isAdmin()) { card.classList.add('hidden'); return; }
+  const st = await dailyState().catch(() => 'off');
+  card.classList.toggle('on', st === 'on');
+  const ios = /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
+  document.getElementById('dailyTitle').textContent = st === 'on' ? '✅ ملخص اليوم مفعّل على هذا الجهاز' : 'ملخص اليوم على جوالك';
+  document.getElementById('dailySub').textContent =
+    st === 'on' ? 'يصلك كل ليلة 1:30 ص بعد الإغلاق.'
+    : st === 'denied' ? 'الإشعارات محظورة لهذا الموقع — اسمح بها من إعدادات المتصفح ثم حاول مرة أخرى.'
+    : st === 'unsupported' ? (ios ? 'على الآيفون: أضف اللوحة إلى الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية) وافتحها من هناك، ثم فعّل الملخص.' : 'هذا المتصفح لا يدعم الإشعارات. جرّب Chrome.')
+    : 'يصلك إشعار كل ليلة 1:30 ص بعد الإغلاق: المبيعات والنقد والأكثر طلباً.';
+  document.getElementById('dailyActs').innerHTML =
+    st === 'on' ? `<button class="btn sm" onclick="testDaily()">جرّب الآن</button><button class="btn sm" onclick="dailyOff()">إيقاف</button>`
+    : st === 'off' ? `<button class="btn primary" onclick="dailyOn()">تفعيل</button>` : '';
+}
+async function dailyOn() {
+  try {
+    if (await Notification.requestPermission() !== 'granted') { toast('لم يتم السماح بالإشعارات', 'error'); return renderDaily(); }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey() });
+    const j = sub.toJSON();
+    const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: me.user_id, kind: 'daily' });
+    if (error) throw error;
+    toast('تم التفعيل ✅ سيصلك ملخص اليوم كل ليلة', 'success');
+  } catch (e) { toast(errMsg(e), 'error'); }
+  renderDaily();
+}
+async function dailyOff() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub) { await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe().catch(() => {}); }
+  toast('تم إيقاف الملخص اليومي', 'success'); renderDaily();
+}
+async function testDaily() {
+  const { error } = await sb.rpc('admin_test_daily_summary');
+  if (error) return toast(errMsg(error), 'error');
+  toast('أُرسل — سيصلك الإشعار خلال ثوانٍ', 'success');
 }
 
 async function toggleAccepting(e) {
