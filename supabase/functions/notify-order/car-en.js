@@ -25,7 +25,7 @@ const CAR_WORDS = {
   'إكسبلورر': 'Explorer', 'اكسبلورر': 'Explorer', 'موستنج': 'Mustang', 'تشارجر': 'Charger', 'رانجلر': 'Wrangler', 'شيروكي': 'Cherokee',
   'باجيرو': 'Pajero', 'لانسر': 'Lancer', 'جي': 'G', 'إم': 'M', 'ام': 'M', 'بي': 'B', 'دبليو': 'W', 'سي': 'C',
   // أنواع وأوصاف
-  'سيارة': 'Car', 'بيك': 'Pickup', 'بيكب': 'Pickup', 'بكب': 'Pickup', 'اب': '', 'شاص': 'Pickup', 'ونيت': 'Pickup',
+  'سيارة': 'Car', 'سياره': 'Car', 'بيك': 'Pickup', 'بيكب': 'Pickup', 'بكب': 'Pickup', 'اب': '', 'شاص': 'Pickup', 'ونيت': 'Pickup',
   'سيدان': 'Sedan', 'صالون': 'Sedan', 'فان': 'Van', 'باص': 'Bus', 'حافلة': 'Bus', 'تاكسي': 'Taxi', 'أجرة': 'Taxi', 'دفع': '4x4', 'رباعي': '',
   'صغيرة': 'Small', 'صغير': 'Small', 'كبيرة': 'Big', 'كبير': 'Big', 'قديمة': 'Old', 'قديم': 'Old', 'جديدة': 'New', 'جديد': 'New',
   'مع': 'with', 'و': 'and', 'لون': '', 'نوع': '', 'موديل': 'model', 'زجاج': 'Glass', 'مظلل': 'tinted', 'مظللة': 'tinted',
@@ -60,7 +60,8 @@ function carDescEn(d) {
     const w = words[i], two = w + ' ' + (words[i + 1] || '');
     let en = CAR_WORDS[two];
     if (en !== undefined) i++;
-    else en = CAR_WORDS[w] ?? CAR_WORDS[w.replace(/^ال/, '')] ?? (hasArabic(w) ? translit(w) : w);
+    else { const b = w.replace(/^ال/, ''), alt = v => v.replace(/ه$/, 'ة').replace(/ا$/, 'اء');
+      en = CAR_WORDS[w] ?? CAR_WORDS[b] ?? CAR_WORDS[alt(w)] ?? CAR_WORDS[alt(b)] ?? (hasArabic(w) ? translit(w) : w); }
     if (!en) continue;
     (COLORS.has(en) ? colors : out).push(en);
   }

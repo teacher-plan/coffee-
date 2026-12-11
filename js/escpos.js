@@ -31,26 +31,46 @@ async function receiptCanvas(order, items, settings) {
     if (sub) { font(px - 6, 500); x.direction = 'rtl'; x.textAlign = 'right'; y += (px - 6) * 1.3; x.fillText(sub, R, y); }
   };
 
+  // رأس مضغوط: الشعار يساراً، ورقم الطلب ونوعه يميناً في أول سطر، حتى تبدأ المعلومة المهمة من أعلى الورقة
+  const en = id => (typeof enNames !== 'undefined' && enNames[id]) || '';
   const logo = await loadImg('assets/img/logo.png');
-  if (logo) { const h = 120, w = logo.width * h / logo.height; x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(logo, (RECEIPT_W - w) / 2, y, w, h); x.filter = 'none'; y += h; }
-  center(settings.cafe_name || '', 32);
-  if (settings.phone) center(settings.phone, 22, 500);
-  if (settings.instagram) center('@' + settings.instagram, 22, 500);
+  const LH = 128, top = y;
+  if (logo) { const w = logo.width * LH / logo.height; x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(logo, P, y, w, LH); x.filter = 'none'; }
+  font(64, 800); x.direction = 'ltr'; x.textAlign = 'right'; x.fillText('#' + order.order_no, R, y + 58);
+  const typeAr = order.order_type === 'dine_in' ? 'طاولة ' + (order.table_label || '') : order.order_type === 'car' ? 'سيارة' : 'سفري';
+  const typeEn = order.order_type === 'dine_in' ? 'Table ' + (order.table_label || '') : order.order_type === 'car' ? 'Car' : 'Takeaway';
+  font(30, 800); x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(typeAr, R, y + 96);
+  font(24, 700); x.direction = 'ltr'; x.textAlign = 'right'; x.fillText(typeEn, R, y + 124);
+  y = top + LH + 4;
+  if (order.order_type === 'car') {
+    row(carAr(order) || '', '', 26, 700);
+    if (carEn(order) !== carAr(order)) { font(26, 800); x.direction = 'ltr'; x.textAlign = 'left'; y += 26 * 1.3; x.fillText(carEn(order), P, y); }
+  }
+  if (order.customer_name || order.customer_phone) {
+    font(24, 700); y += 24 * 1.35;
+    if (order.customer_phone) { x.direction = 'ltr'; x.textAlign = 'left'; x.fillText('Tel ' + latinDigits(order.customer_phone), P, y); }
+    if (order.customer_name) { x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(order.customer_name, R, y); }
+  }
+  font(22, 500); x.direction = 'ltr'; x.textAlign = 'left'; y += 22 * 1.35; x.fillText(fmtDateTimeEn(order.created_at), P, y);
+  x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(settings.cafe_name || '', R, y);
   line();
-  center('طلب #' + order.order_no, 46, 800);
-  const where = order.order_type === 'dine_in' ? 'طاولة ' + (order.table_label || '')
-    : order.order_type === 'car' ? 'سيارة ' + (order.car_plate || '') + (order.car_color ? ' — ' + order.car_color : '') : 'سفري';
-  center(where, 28);
-  if (order.order_type === 'car' && carEn(order) !== carAr(order)) { font(26, 700); x.direction = 'ltr'; x.textAlign = 'center'; y += 26 * 1.25; x.fillText('Car: ' + carEn(order), RECEIPT_W / 2, y); y += 5; }
-  if (order.customer_name || order.customer_phone) center([order.customer_name, order.customer_phone && 'هاتف ' + latinDigits(order.customer_phone)].filter(Boolean).join(' — '), 26, 700);
-  font(24, 500); x.direction = 'ltr'; x.textAlign = 'center'; y += 24 * 1.25; x.fillText(fmtDateTimeEn(order.created_at), RECEIPT_W / 2, y); y += 5;
+  // الأصناف بالإنجليزي، وتحتها الاسم العربي صغيراً
+  items.forEach(i => {
+    const nEn = en(i.item_id), nAr = i.item_name || i.name;
+    font(26, 800); x.direction = 'ltr'; x.textAlign = 'left'; y += 26 * 1.3;
+    x.fillText(`${i.qty} × ${nEn || nAr}`, P, y);
+    x.textAlign = 'right'; x.fillText(Number(i.line_total).toFixed(3), R, y);
+    const sub = [nEn ? nAr : '', i.notes || ''].filter(Boolean).join(' — ');
+    if (sub) { font(20, 500); x.direction = 'rtl'; x.textAlign = 'left'; y += 20 * 1.35; x.fillText(sub, P, y); }
+  });
   line();
-  items.forEach(i => row(`${i.qty} × ${i.item_name || i.name}`, Number(i.line_total).toFixed(3), 26, 700, i.notes || ''));
-  line();
-  row('المجموع', Number(order.subtotal ?? order.total).toFixed(3), 24, 500);
-  if (Number(order.vat_amount) > 0) row('ضريبة القيمة المضافة', Number(order.vat_amount).toFixed(3), 24, 500);
-  row('الإجمالي (ر.ع.)', Number(order.total).toFixed(3), 34, 800);
-  center(order.payment_status === 'paid' ? 'مدفوع — ' + (PAY_LABELS[order.payment_method] || '') : 'غير مدفوع', 24);
+  const tot = (label, v, px, w) => { font(px, w); y += px * 1.3; x.direction = 'ltr'; x.textAlign = 'left'; x.fillText(label, P, y); x.textAlign = 'right'; x.fillText(v, R, y); };
+  tot('Subtotal  المجموع', Number(order.subtotal ?? order.total).toFixed(3), 24, 500);
+  if (Number(order.vat_amount) > 0) tot('VAT  الضريبة', Number(order.vat_amount).toFixed(3), 24, 500);
+  tot('Total OMR  الإجمالي', Number(order.total).toFixed(3), 34, 800);
+  const PAY_EN = { cash: 'Cash', card: 'Card', transfer: 'Transfer' };
+  y += 10;
+  center(order.payment_status === 'paid' ? `Paid ${PAY_EN[order.payment_method] || ''} — مدفوع ${PAY_LABELS[order.payment_method] || ''}` : 'Unpaid — غير مدفوع', 24);
   if (order.notes) { line(); row('ملاحظة: ' + order.notes, '', 22, 500); }
   if (settings.receipt_footer) { line(); center(settings.receipt_footer, 22, 500); }
   y += 20;
@@ -68,6 +88,8 @@ function canvasToEscPos(cv, drawer = false) {
   const { width: w, height: h } = cv, bpr = Math.ceil(w / 8);
   const px = cv.getContext('2d').getImageData(0, 0, w, h).data;
   const out = [0x1B, 0x40];                               // تهيئة الطابعة
+  const back = Number(localStorage.getItem('topTrim') || 0);   // رفع بداية الفاتورة: سحب الورق للخلف (إن دعمته الطابعة)
+  if (back > 0) out.push(0x1B, 0x65, back);
   if (drawer) out.push(...DRAWER_KICK);                   // فتح الدرج أول الفاتورة
   const BAND = 240;
   for (let y0 = 0; y0 < h; y0 += BAND) {

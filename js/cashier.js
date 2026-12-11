@@ -262,6 +262,11 @@ function openPrinter() {
       ${[['576', en ? '80mm — 576 dots (recommended)' : '80مم — 576 نقطة (الموصى به)'], ['512', en ? '80mm narrow — 512 dots' : '80مم ضيّق — 512 نقطة'], ['384', en ? '58mm — 384 dots' : '58مم — 384 نقطة']]
         .map(([v, l]) => `<option value="${v}" ${(localStorage.getItem('paperDots') || '576') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select>
+    <label style="margin-top:12px">${en ? 'Start the receipt higher (trial — works only if the printer supports reverse feed)' : 'رفع بداية الفاتورة للأعلى (تجريبي — يعمل فقط إذا دعمت الطابعة سحب الورق للخلف)'}</label>
+    <select onchange="localStorage.setItem('topTrim', this.value); toast('${en ? 'Saved — print a test' : 'تم الحفظ — اطبع فاتورة تجريبية'}', 'success')">
+      ${[['0', en ? 'Off' : 'بدون'], ['1', en ? '1 line' : 'سطر واحد'], ['2', en ? '2 lines' : 'سطران'], ['3', en ? '3 lines' : '3 أسطر']]
+        .map(([v, l]) => `<option value="${v}" ${(localStorage.getItem('topTrim') || '0') === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select>
     <label class="check" style="margin-top:12px"><input type="checkbox" ${localStorage.getItem('autoPrint') !== '0' ? 'checked' : ''}
       onchange="localStorage.setItem('autoPrint', this.checked ? '1' : '0'); toast('${en ? 'Saved' : 'تم الحفظ'}', 'success')">
       ${en ? 'Print the receipt automatically after choosing the payment method' : 'اطبع الفاتورة تلقائياً بعد اختيار طريقة الدفع'}</label>
