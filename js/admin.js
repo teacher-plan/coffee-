@@ -518,31 +518,6 @@ async function updateStaff(uid, patch) {
   toast(error ? errMsg(error) : 'تم التحديث', error ? 'error' : 'success');
 }
 
-// ======================= رابط الكاشير =======================
-// الكاشير يدخل برابط فيه مفتاح سري بدل اسم مستخدم وكلمة مرور؛ إنشاء رابط جديد يغيّر المفتاح
-async function makeCashierLink() {
-  if (!confirm('إنشاء رابط كاشير جديد؟\nالرابط القديم يتوقف، وتخرج كل الأجهزة التي فتحته، فافتح الرابط الجديد على جهاز الكاشير.')) return;
-  const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(28));
-  const key = Array.from(r, x => a[x % a.length]).join('');
-  let { data: st } = await sb.from('staff').select('user_id,username').eq('role', 'cashier').eq('active', true)
-    .order('created_at').limit(1).maybeSingle();
-  if (st) {
-    const { error } = await sb.rpc('admin_rotate_cashier_key', { p_user_id: st.user_id, p_password: key });
-    if (error) return toast(errMsg(error), 'error');
-  } else {
-    const { error } = await sb.rpc('admin_create_staff', { p_username: 'cashier', p_password: key, p_full_name: 'الكاشير', p_role: 'cashier' });
-    if (error) return toast(errMsg(error), 'error');
-    st = { username: 'cashier' };
-  }
-  const url = baseUrl() + 'cashier.html#u=' + encodeURIComponent(st.username) + '&k=' + key;
-  openModal(`<h2>🔗 رابط الكاشير</h2>
-    <p class="muted small">افتحه مرة واحدة على جهاز الكاشير فيفتح مباشرة بعد ذلك دون تسجيل دخول. عامله ككلمة مرور: لا تنشره، فمن يملكه يرى الطلبات.</p>
-    <div style="max-width:220px;margin:0 auto">${qrSVG(url)}</div>
-    <input readonly dir="ltr" value="${esc(url)}" onclick="this.select()" style="margin-top:10px;font-size:14px">
-    <div class="row" style="margin-top:12px"><button class="btn primary" style="flex:1" onclick="navigator.clipboard.writeText('${url}').then(()=>toast('تم نسخ الرابط','success'))">📋 نسخ الرابط</button>
-    <button class="btn" onclick="closeModal()">إغلاق</button></div>`);
-}
-
 function randomPass() {
   const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(8));
   return Array.from(r, x => a[x % a.length]).join('');

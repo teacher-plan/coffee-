@@ -71,21 +71,23 @@ function toggleLang() {
   applyLang(); render();
 }
 
-// الدخول برابط الكاشير: cashier.html#u=اسم_المستخدم&k=المفتاح — مرة واحدة ثم تبقى الجلسة محفوظة على الجهاز
+// الدخول برابط الكاشير الثابت: cashier.html#u=اسم_المستخدم&k=المفتاح — بلا تسجيل دخول، والجلسة تبقى محفوظة على الجهاز
 async function cashierAccess() {
   const h = new URLSearchParams(location.hash.slice(1));
   const fail = () => { document.getElementById('noAccess').classList.remove('hidden'); document.getElementById('startShift')?.remove(); throw new Error('no access'); };
-  if (h.get('u') && h.get('k')) {
-    history.replaceState(null, '', location.pathname);   // إخفاء المفتاح من شريط العنوان
+  const staffOf = async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return null;
+    const { data } = await sb.from('staff').select('*').eq('user_id', session.user.id).maybeSingle();
+    return data && data.active && ['admin', 'cashier'].includes(data.role) ? data : null;
+  };
+  let staff = await staffOf();
+  if (!staff && h.get('u') && h.get('k')) {
     await sb.auth.signOut({ scope: 'local' });
     const { error } = await sb.auth.signInWithPassword({ email: h.get('u').toLowerCase() + '@staff.graos', password: h.get('k') });
-    if (error) fail();
+    if (!error) staff = await staffOf();
   }
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) fail();
-  const { data: staff } = await sb.from('staff').select('*').eq('user_id', session.user.id).maybeSingle();
-  if (!staff || !staff.active || !['admin', 'cashier'].includes(staff.role)) fail();
-  return staff;
+  return staff || fail();
 }
 
 async function init() {
