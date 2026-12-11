@@ -15,6 +15,8 @@ function esc(s) {
 function muscatDate(d = new Date()) { return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Muscat' }); }
 function addDays(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function fmtTime(ts) { return new Date(ts).toLocaleTimeString('ar-OM', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' }); }
+// تاريخ الفاتورة بالإنجليزية: 11/12/2026 9:18 PM
+function fmtDateTimeEn(ts) { return new Date(ts).toLocaleString('en-GB', { timeZone: 'Asia/Muscat', day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).replace(',', '').toUpperCase(); }
 function fmtDateTime(ts) { return new Date(ts).toLocaleString('ar-OM', { timeZone: 'Asia/Muscat', dateStyle: 'short', timeStyle: 'short' }); }
 function minutesAgo(ts) { return Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 60000)); }
 
@@ -68,7 +70,7 @@ function printReceipt(order, items, settings) {
   table{width:100%;border-collapse:collapse}td{padding:3px 0}td.l{text-align:left;direction:ltr}hr{border:0;border-top:1px dashed #000}
   .big{font-size:22px;font-weight:bold}</style></head><body>
   <p><img src="${new URL('assets/img/logo.png', location.href).href}" style="height:70px;filter:grayscale(1)"></p><h2>${esc(settings.cafe_name || '')}</h2>${settings.phone ? `<p>${esc(settings.phone)}</p>` : ''}${settings.instagram ? `<p>@${esc(settings.instagram)}</p>` : ''}
-  <hr><p class="big">طلب #${order.order_no}</p><p>${where}</p>${order.customer_name || order.customer_phone ? `<p><b>${[esc(order.customer_name || ''), order.customer_phone ? '<span dir="ltr">' + esc(order.customer_phone) + '</span>' : ''].filter(Boolean).join(' — ')}</b></p>` : ''}<p>${fmtDateTime(order.created_at)}</p><hr>
+  <hr><p class="big">طلب #${order.order_no}</p><p>${where}</p>${order.customer_name || order.customer_phone ? `<p><b>${[esc(order.customer_name || ''), order.customer_phone ? '<span dir="ltr">' + esc(order.customer_phone) + '</span>' : ''].filter(Boolean).join(' — ')}</b></p>` : ''}<p dir="ltr">${fmtDateTimeEn(order.created_at)}</p><hr>
   <table>${items.map(i => `<tr><td>${i.qty} × ${esc(i.item_name || i.name)}${i.notes ? `<br><small>${esc(i.notes)}</small>` : ''}</td><td class="l">${Number(i.line_total).toFixed(3)}</td></tr>`).join('')}</table><hr>
   <table><tr><td>المجموع</td><td class="l">${Number(order.subtotal).toFixed(3)}</td></tr>
   ${Number(order.vat_amount) > 0 ? `<tr><td>ضريبة القيمة المضافة</td><td class="l">${Number(order.vat_amount).toFixed(3)}</td></tr>` : ''}

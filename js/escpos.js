@@ -13,7 +13,7 @@ async function receiptCanvas(order, items, settings) {
   const c = document.createElement('canvas'); c.width = RECEIPT_W; c.height = 4000;
   const x = c.getContext('2d'), P = 12, R = RECEIPT_W - P;
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000';
-  let y = 10;
+  let y = 0;   // بلا هامش علوي: تبدأ الطباعة من أعلى الورقة مباشرة
   const font = (px, w = 700) => { x.font = `${w} ${px}px ${RFONT}`; };
   const center = (t, px, w) => { font(px, w); x.direction = 'rtl'; x.textAlign = 'center'; y += px * 1.25; x.fillText(t, RECEIPT_W / 2, y); y += px * 0.2; };
   const line = () => { y += 10; x.setLineDash([8, 6]); x.lineWidth = 2; x.beginPath(); x.moveTo(P, y); x.lineTo(R, y); x.stroke(); x.setLineDash([]); y += 8; };
@@ -43,7 +43,7 @@ async function receiptCanvas(order, items, settings) {
   center(where, 28);
   if (order.order_type === 'car' && carEn(order) !== carAr(order)) { font(26, 700); x.direction = 'ltr'; x.textAlign = 'center'; y += 26 * 1.25; x.fillText('Car: ' + carEn(order), RECEIPT_W / 2, y); y += 5; }
   if (order.customer_name || order.customer_phone) center([order.customer_name, order.customer_phone && 'هاتف ' + latinDigits(order.customer_phone)].filter(Boolean).join(' — '), 26, 700);
-  center(fmtDateTime(order.created_at), 22, 500);
+  font(24, 500); x.direction = 'ltr'; x.textAlign = 'center'; y += 24 * 1.25; x.fillText(fmtDateTimeEn(order.created_at), RECEIPT_W / 2, y); y += 5;
   line();
   items.forEach(i => row(`${i.qty} × ${i.item_name || i.name}`, Number(i.line_total).toFixed(3), 26, 700, i.notes || ''));
   line();
@@ -83,7 +83,7 @@ function canvasToEscPos(cv, drawer = false) {
       out.push(v);
     }
   }
-  out.push(0x1B, 0x64, 0x04, 0x1D, 0x56, 0x42, 0x00);     // تغذية 4 أسطر + قصّ الورق
+  out.push(0x1D, 0x56, 0x42, 0x00);                       // تغذية حتى موضع القصّ فقط ثم قصّ (بدون أسطر فارغة زائدة)
   return new Uint8Array(out);
 }
 
