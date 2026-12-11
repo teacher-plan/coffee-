@@ -116,6 +116,29 @@
   .sales-card .pays{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
   .sales-card .pays div{background:rgba(255,255,255,.1);border-radius:12px;padding:8px 4px}
   .sales-card .pays small{display:block;opacity:.8;font-weight:700} .sales-card .pays b{font-size:1.1rem}
+  /* ---------- المنيو السريع ---------- */
+  .menu-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .menu-tools .searchbox{flex:1 1 220px}
+  @media(max-width:600px){.menu-tools .btn{flex:1 1 calc(50% - 8px)}}
+  .cat-h{font-family:var(--display);font-weight:400;font-size:1.25rem;margin:16px 0 8px;color:var(--brand)}
+  .mi-list{display:grid;gap:8px}
+  @media(min-width:900px){.mi-list{grid-template-columns:1fr 1fr}}
+  .mi{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+  .mi.out{background:#f6efe7}
+  .mi.out .mi-name{color:var(--muted);text-decoration:line-through}
+  .mi-photo{position:relative;width:64px;height:64px;border-radius:14px;overflow:hidden;flex:none;border:0;padding:0;background:var(--brand-soft);cursor:pointer;font-size:1.6rem}
+  .mi-photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .mi-photo .cam{position:absolute;bottom:3px;left:3px;background:rgba(58,40,31,.75);color:#fff;border-radius:8px;font-size:.8rem;padding:1px 5px}
+  .mi-photo.busy{opacity:.5}
+  .mi-info{flex:1;min-width:0}
+  .mi-name{font-weight:800;line-height:1.35}
+  .mi-info .small{color:var(--muted)}
+  .price-in{width:96px;min-height:42px;padding:6px 8px;margin-top:4px;font-weight:800;color:var(--brand-2);background:#fff;border:1.5px dashed #d9c8b6;border-radius:10px;text-align:center;direction:ltr}
+  .price-in:focus{border-style:solid}
+  .price-in.saved{border-color:var(--ok);background:var(--ok-soft)}
+  .mi-side{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+  .mi-side .avail{font-size:.75rem;font-weight:800;color:var(--ok)} .mi.out .avail{color:var(--bad)}
+  .mi-edit{min-height:40px;padding:4px 10px}
   .close-btn{width:100%;min-height:56px;margin-top:12px;font-size:1.1rem;font-weight:800;background:var(--card);border:2px solid var(--brand);color:var(--brand);border-radius:16px}
   /* ---------- تقرير الإغلاق ---------- */
   .rep-days{display:flex;gap:8px;margin:10px 0 14px;flex-wrap:wrap}
@@ -283,18 +306,21 @@
   </section>
 
   <section id="tab-menu" class="hidden">
-    <div class="two">
-      <div class="card">
-        <div class="row"><h3>الأقسام</h3><span class="spacer"></span><button class="btn sm primary" onclick="editCategory()">＋ قسم</button></div>
-        <table id="catTable"></table>
-      </div>
-      <div class="card">
-        <div class="row"><h3>الأصناف</h3><span class="spacer"></span>
-          <select id="itemCatFilter" style="width:auto" onchange="renderItems()"></select>
-          <button class="btn sm primary" onclick="editItem()">＋ صنف</button></div>
-        <div class="table-wrap"><table id="itemTable"></table></div>
-      </div>
+    <div class="menu-tools">
+      <div class="searchbox"><input id="itemSearch" type="search" placeholder="🔍 ابحث عن صنف…" oninput="renderItems()"></div>
+      <a class="btn" href="menu.html" target="_blank">👁 كما يراه الزبون</a>
+      <button class="btn primary" onclick="editItem()">＋ صنف جديد</button>
     </div>
+    <div class="tabs" id="itemCatChips" style="margin-bottom:12px"></div>
+    <select id="itemCatFilter" class="hidden"></select>
+    <p class="small muted" style="margin:0 0 10px">اضغط على السعر لتغييره مباشرة، وعلى الصورة لتصوير الصنف أو اختيار صورة. التغيير يُحفظ فوراً.</p>
+    <div id="itemTable"></div>
+    <input type="file" id="quickFile" accept="image/*" class="hidden" onchange="quickPhoto(this)">
+    <details class="card more" style="margin-top:16px">
+      <summary>الأقسام (ترتيبها وإخفاؤها)</summary>
+      <div class="row" style="margin:10px 0"><span class="spacer"></span><button class="btn sm primary" onclick="editCategory()">＋ قسم</button></div>
+      <table id="catTable"></table>
+    </details>
   </section>
 
   <section id="tab-tables" class="hidden">

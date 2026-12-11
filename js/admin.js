@@ -408,21 +408,73 @@ async function loadMenu() {
   sel.value = cur; renderItems();
 }
 
+let catFilter = '';
+function setCatFilter(v) { catFilter = v; renderItems(); }
+
+// قائمة الأصناف: سعر يُعدَّل مكانه، صورة بلمسة، ومفتاح متوفر/نفد — كل تغيير يُحفظ فوراً
 function renderItems() {
-  const f = document.getElementById('itemCatFilter').value;
-  const list = items.filter(i => !f || i.category_id == f);
-  document.getElementById('itemTable').innerHTML = '<tr><th>الصنف</th><th>السعر</th><th>متوفر</th><th></th></tr>' +
-    (list.map(i => `<tr><td><span style="display:inline-flex;gap:10px;align-items:center">${i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex:none">` : `<span style="width:42px;height:42px;border-radius:10px;background:var(--brand-soft);display:inline-grid;place-items:center;flex:none;font-size:1.1rem">📷</span>`}<span>${esc(i.name)} ${i.active ? '' : '<span class="badge cancelled">مخفي</span>'}
-      <div class="small muted">${esc(cats.find(c => c.id === i.category_id)?.name || 'بدون قسم')}</div></span></span></td>
-      <td class="num">${omr(i.price)}</td>
-      <td><input type="checkbox" style="width:auto" ${i.available ? 'checked' : ''} onchange="quickAvail(${i.id}, this.checked)"></td>
-      <td><button class="btn sm" onclick="editItem(${i.id})">تعديل</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">لا توجد أصناف</td></tr>');
+  const q = (document.getElementById('itemSearch')?.value || '').trim().toLowerCase();
+  document.getElementById('itemCatChips').innerHTML = [['', 'الكل'], ...cats.map(c => [String(c.id), c.name])]
+    .map(([v, l]) => `<button class="${catFilter === v ? 'active' : ''}" onclick="setCatFilter('${v}')">${esc(l)}</button>`).join('');
+  const list = items.filter(i => (!catFilter || String(i.category_id) === catFilter) &&
+    (!q || i.name.toLowerCase().includes(q) || (i.name_en || '').toLowerCase().includes(q)));
+  const groups = [...cats, { id: null, name: 'بدون قسم' }].map(c => [c, list.filter(i => (i.category_id ?? null) === c.id)]).filter(([, a]) => a.length);
+  document.getElementById('itemTable').innerHTML = groups.map(([c, arr]) => `<h3 class="cat-h">${esc(c.name)}</h3><div class="mi-list">${arr.map(itemRow).join('')}</div>`).join('')
+    || `<div class="empty">${q ? 'لا يوجد صنف بهذا الاسم' : 'لا توجد أصناف بعد — اضغط «＋ صنف جديد»'}</div>`;
+}
+
+function itemRow(i) {
+  return `<div class="mi ${i.available ? '' : 'out'}" id="mi-${i.id}">
+    <button class="mi-photo" onclick="pickPhoto(${i.id})" aria-label="صورة ${esc(i.name)}">${i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">` : '📷'}<span class="cam">📷</span></button>
+    <div class="mi-info">
+      <div class="mi-name">${esc(i.name)} ${i.active ? '' : '<span class="badge cancelled">مخفي من المنيو</span>'}</div>
+      <input class="price-in num" inputmode="decimal" value="${Number(i.price).toFixed(3)}" aria-label="سعر ${esc(i.name)}"
+        onfocus="this.select()" onkeydown="if(event.key==='Enter')this.blur()" onchange="quickPrice(${i.id}, this)"> <span class="small">ر.ع.</span>
+    </div>
+    <div class="mi-side">
+      <label class="switch" title="متوفر / نفد"><input type="checkbox" ${i.available ? 'checked' : ''} onchange="quickAvail(${i.id}, this.checked)"><span></span></label>
+      <span class="avail">${i.available ? 'متوفر' : 'نفد'}</span>
+    </div>
+    <button class="btn sm mi-edit" onclick="editItem(${i.id})" aria-label="تعديل ${esc(i.name)}">✏️</button>
+  </div>`;
+}
+
+async function quickPrice(id, el) {
+  const it = items.find(i => i.id === id);
+  const v = Number(String(el.value).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').replace(',', '.'));
+  if (!(v >= 0) || el.value.trim() === '') { el.value = Number(it.price).toFixed(3); return toast('اكتب السعر بالأرقام، مثل 1.500', 'error'); }
+  if (v === Number(it.price)) { el.value = v.toFixed(3); return; }
+  const { error } = await sb.from('menu_items').update({ price: v }).eq('id', id);
+  if (error) { el.value = Number(it.price).toFixed(3); return toast(errMsg(error), 'error'); }
+  it.price = v; el.value = v.toFixed(3);
+  el.classList.add('saved'); setTimeout(() => el.classList.remove('saved'), 1500);
+  toast(`تم حفظ سعر «${it.name}»: ${omr(v)} ✅`, 'success');
 }
 
 async function quickAvail(id, v) {
   const { error } = await sb.from('menu_items').update({ available: v }).eq('id', id);
-  if (error) return toast(errMsg(error), 'error');
-  items.find(i => i.id === id).available = v;
+  if (error) { toast(errMsg(error), 'error'); return renderItems(); }
+  const it = items.find(i => i.id === id); it.available = v;
+  const row = document.getElementById('mi-' + id);
+  if (row) { row.classList.toggle('out', !v); row.querySelector('.avail').textContent = v ? 'متوفر' : 'نفد'; }
+  toast(v ? `«${it.name}» متوفر الآن ✅` : `«${it.name}» نفد — لن يستطيع الزبائن طلبه`, 'success');
+}
+
+let photoFor = null;
+function pickPhoto(id) { photoFor = id; document.getElementById('quickFile').click(); }
+async function quickPhoto(input) {
+  const file = input.files && input.files[0]; input.value = '';
+  const id = photoFor; if (!file || !id) return;
+  const it = items.find(i => i.id === id), btn = document.querySelector(`#mi-${id} .mi-photo`);
+  btn?.classList.add('busy');
+  try {
+    const url = await uploadImage(file);
+    const { error } = await sb.from('menu_items').update({ image_url: url }).eq('id', id);
+    if (error) throw error;
+    if (it.image_url) removeStoredImage(it.image_url);
+    it.image_url = url; renderItems();
+    toast(`تم تحديث صورة «${it.name}» ✅`, 'success');
+  } catch (e) { btn?.classList.remove('busy'); toast(errMsg(e), 'error'); }
 }
 
 function openModal(html) { document.getElementById('modalBody').innerHTML = html; document.getElementById('modal').classList.remove('hidden'); }
@@ -455,7 +507,7 @@ async function deleteCategory(id) {
 }
 
 function editItem(id) {
-  const i = items.find(x => x.id === id) || { name: '', description: '', price: '', image_url: '', category_id: +document.getElementById('itemCatFilter').value || cats[0]?.id, sort_order: 0, available: true, active: true };
+  const i = items.find(x => x.id === id) || { name: '', description: '', price: '', image_url: '', category_id: +catFilter || cats[0]?.id, sort_order: 0, available: true, active: true };
   openModal(`<h2>${id ? 'تعديل صنف' : 'صنف جديد'}</h2>
     <div class="row"><div style="flex:1;min-width:160px"><label>الاسم</label><input id="iName" value="${esc(i.name)}"></div>
       <div style="flex:1;min-width:160px"><label>الاسم بالإنجليزية (لشاشة الكاشير)</label><input id="iNameEn" dir="ltr" value="${esc(i.name_en || '')}" placeholder="e.g. Iced Latte"></div></div>
@@ -505,6 +557,14 @@ async function squareJpeg(file, size = 800) {
   ctx.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, out, out);
   return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
 }
+async function uploadImage(file) {
+  if (!file.type.startsWith('image/')) throw new Error('اختر ملف صورة');
+  const blob = await squareJpeg(file);
+  const path = `items/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await sb.storage.from(IMG_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+  if (error) throw error;
+  return sb.storage.from(IMG_BUCKET).getPublicUrl(path).data.publicUrl;
+}
 async function uploadItemImage(input) {
   const file = input.files && input.files[0]; input.value = '';
   if (!file) return;
@@ -512,13 +572,8 @@ async function uploadItemImage(input) {
   const st = document.getElementById('iImgState');
   st.textContent = '⏳ جارٍ تجهيز الصورة ورفعها…';
   try {
-    const blob = await squareJpeg(file);
-    const path = `items/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-    const { error } = await sb.storage.from(IMG_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
-    if (error) throw error;
-    const { data } = sb.storage.from(IMG_BUCKET).getPublicUrl(path);
-    setItemImage(data.publicUrl);
-    st.textContent = `✅ تم الرفع (${Math.round(blob.size / 1024)} ك.ب) — اضغط «حفظ» لاعتمادها`;
+    setItemImage(await uploadImage(file));
+    st.textContent = '✅ تم الرفع — اضغط «حفظ» لاعتمادها';
   } catch (e) {
     st.textContent = '❌ تعذّر الرفع'; toast(errMsg(e), 'error');
   }
