@@ -53,8 +53,11 @@ async function receiptCanvas(order, items, settings) {
   if (settings.receipt_footer) { line(); center(settings.receipt_footer, 22, 500); }
   y += 20;
 
-  const out = document.createElement('canvas'); out.width = RECEIPT_W; out.height = Math.ceil(y);
-  out.getContext('2d').drawImage(c, 0, 0);
+  // تصغير الفاتورة لعرض الطباعة المختار (80مم = 576، 80مم ضيق = 512، 58مم = 384 نقطة)
+  const W = Number(localStorage.getItem('paperDots')) || RECEIPT_W, k = W / RECEIPT_W;
+  const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y * k);
+  const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
+  o.imageSmoothingQuality = 'high'; o.drawImage(c, 0, 0, RECEIPT_W, Math.ceil(y), 0, 0, W, out.height);
   return out;
 }
 

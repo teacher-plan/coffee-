@@ -252,6 +252,11 @@ function openPrinter() {
     <label class="pmode"><input type="radio" name="pm" value="dialog" ${m === 'dialog' ? 'checked' : ''} onchange="setPrintMode(this.value)">
       <span><b>${en ? 'Normal print window' : 'نافذة الطباعة العادية'}</b>
       <small>${en ? 'For a computer, or any device with a regular printer.' : 'للكمبيوتر أو أي جهاز بطابعة عادية.'}</small></span></label>
+    <label style="margin-top:12px">${en ? 'Print width (must match RawBT)' : 'عرض الطباعة (يجب أن يطابق إعداد RawBT)'}</label>
+    <select onchange="localStorage.setItem('paperDots', this.value); toast('${en ? 'Saved' : 'تم الحفظ'}', 'success')">
+      ${[['576', en ? '80mm — 576 dots (recommended)' : '80مم — 576 نقطة (الموصى به)'], ['512', en ? '80mm narrow — 512 dots' : '80مم ضيّق — 512 نقطة'], ['384', en ? '58mm — 384 dots' : '58مم — 384 نقطة']]
+        .map(([v, l]) => `<option value="${v}" ${(localStorage.getItem('paperDots') || '576') === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select>
     <button class="btn primary block" style="margin-top:10px" onclick="testPrint()">${en ? '🧾 Test print' : '🧾 طباعة تجريبية'}</button>
     <h3 style="margin-top:18px">${en ? '💵 Cash drawer' : '💵 درج النقود'}</h3>
     <label class="check"><input type="checkbox" ${localStorage.getItem('cashDrawer') === '1' ? 'checked' : ''}
@@ -260,8 +265,8 @@ function openPrinter() {
     <button class="btn block" style="margin-top:6px" onclick="openCashDrawer()">${en ? 'Open drawer now (test)' : 'افتح الدرج الآن (تجربة)'}</button>
     <p class="small muted">${en ? 'Works when the drawer cable is plugged into the printer (port marked DK or Cash Drawer), with direct print set up.' : 'يعمل عندما يكون سلك الدرج موصولاً بالطابعة (المنفذ المكتوب عليه DK أو Cash Drawer)، ومع إعداد الطباعة المباشرة.'}</p>
     <p class="small muted" style="margin-top:12px">${en
-      ? 'First time: install RawBT from Google Play, choose Network, enter the printer IP with port 9100 and 80mm paper.'
-      : 'أول مرة: ثبّت تطبيق RawBT من Google Play، واختر Network، واكتب عنوان IP الطابعة والمنفذ 9100، وعرض الورق 80mm.'}</p>`;
+      ? 'First time: install RawBT from Google Play, choose Network, enter the printer IP with port 9100. In RawBT settings set the paper width to 80mm (576 dots); it is 58mm by default.'
+      : 'أول مرة: ثبّت تطبيق RawBT من Google Play، واختر Network، واكتب عنوان IP الطابعة والمنفذ 9100. وفي إعدادات RawBT اجعل عرض الورق 80mm (576 نقطة)، فهو 58mm افتراضياً.'}</p>`;
   document.getElementById('printerModal').classList.remove('hidden');
 }
 function setPrintMode(v) { localStorage.setItem('printMode', v); toast(v === 'direct' ? (lang === 'en' ? 'Direct print on' : 'تم تفعيل الطباعة المباشرة') : (lang === 'en' ? 'Print window on' : 'تم اختيار نافذة الطباعة'), 'success'); }
