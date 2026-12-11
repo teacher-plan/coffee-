@@ -103,7 +103,6 @@
   <span class="spacer"></span>
   <div class="top-actions">
   <button class="btn sm install-btn hidden" onclick="installApp()">📲 تثبيت التطبيق</button>
-  <a class="btn sm hidden" id="cashierLink" href="cashier.html">شاشة الكاشير</a>
   <button class="btn sm" onclick="changePassword()" title="تغيير كلمة المرور" aria-label="تغيير كلمة المرور">🔑 كلمة المرور</button>
   <button class="btn sm" onclick="signOut()">خروج</button>
   </div>
@@ -118,7 +117,6 @@
     <button data-tab="activity">🔔 سجل النشاط</button>
     <button data-tab="menu" data-admin>🍽 المنيو</button>
     <button data-tab="tables" data-admin>🔳 الطاولات و QR</button>
-    <button data-tab="staff" data-admin>👥 الموظفون</button>
     <button data-tab="settings" data-admin>⚙ الإعدادات</button>
   </div>
 
@@ -284,6 +282,11 @@
         <label class="check"><input type="checkbox" name="require_phone"> رقم الهاتف إلزامي لإتمام الطلب</label>
         <button class="btn primary save">حفظ الإعدادات</button>
       </form>
+    </div>
+    <div class="card narrow" style="max-width:700px;margin-top:14px">
+      <h2>🔗 رابط الكاشير</h2>
+      <p class="muted">شاشة الكاشير تُفتح برابط خاص بدون تسجيل دخول. أنشئ الرابط وافتحه مرة واحدة على جهاز الكاشير.</p>
+      <button class="btn primary" onclick="makeCashierLink()">إنشاء رابط الكاشير</button>
     </div>
   </section>
 </main>

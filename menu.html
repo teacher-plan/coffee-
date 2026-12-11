@@ -36,7 +36,6 @@
   .where{display:inline-block;margin-top:12px;background:var(--brand);color:#fff;padding:6px 16px;border-radius:999px;font-weight:800}
   .svc{display:flex;gap:8px;justify-content:center;margin-top:12px}
   .svc .btn{min-height:48px;padding:8px 18px;background:var(--card)}
-  #lastOrder{margin-top:10px}
   .cats{position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 16px;border-bottom:1px solid var(--line)}
   .tabs button.active{background:var(--brand);border-color:var(--brand)}
   .section-title{margin:22px 0 10px;font-size:1.35rem;display:flex;align-items:center;gap:8px}
@@ -107,6 +106,12 @@
   .sheet .qty button{width:52px;height:52px;font-size:1.6rem}
   .sheet .qty span{font-size:1.3rem;min-width:30px}
   .bump{animation:bump .35s}
+  .done-modal{text-align:center;padding:28px 22px}
+  .done-modal h2{font-size:1.8rem;margin:10px 0 4px}
+  .done-modal p{margin:4px 0}
+  .done-modal #doneNo{font-size:1.3rem;color:var(--brand-2)}
+  .done-modal .btn{margin-top:18px;min-height:52px}
+  .done-ic{width:76px;height:76px;margin:0 auto;border-radius:50%;background:var(--ok);color:#fff;font-size:2.6rem;font-weight:800;display:flex;align-items:center;justify-content:center;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
   .noresults{text-align:center;color:var(--muted);padding:30px 0}
   @keyframes pop{from{transform:scale(.6) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
   @keyframes wiggle{25%{transform:rotate(-8deg)}50%{transform:rotate(7deg)}75%{transform:rotate(-4deg)}}
@@ -129,13 +134,21 @@
     <button class="btn sm" onclick="callService('waiter')">🙋 نداء النادل</button>
     <button class="btn sm" onclick="callService('bill')">🧾 طلب الحساب</button>
   </div>
-  <div id="lastOrder" class="hidden"></div>
 </header>
 <div class="coaster"></div>
 <div id="closedMsg" class="closed hidden">المقهى لا يستقبل طلبات حالياً</div>
 <section class="feat-wrap hidden" id="featBox"><h2 class="section-title container" style="padding-bottom:0;margin-bottom:0">من مفضّلات غراوس</h2><div class="feat" id="featured"></div></section>
 <nav class="cats"><div class="searchbar"><input id="q" type="search" placeholder="ابحث في المنيو… لاتيه، ماتشا، كرواسون" autocomplete="off"></div><div class="tabs" id="catTabs"></div></nav>
 <main class="container" id="menuBox"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></main>
+<div class="modal-bg hidden" id="doneModal" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal done-modal" role="alertdialog" aria-labelledby="doneTitle">
+    <div class="done-ic">✓</div>
+    <h2 id="doneTitle">تم استلام طلبك</h2>
+    <p>رقم طلبك <b class="num" id="doneNo"></b></p>
+    <p class="muted">نجهّزه لك الآن.</p>
+    <button class="btn primary block" onclick="document.getElementById('doneModal').classList.add('hidden')">تمام</button>
+  </div>
+</div>
 <footer class="brand-foot"><img src="assets/img/logo.png" alt=""><div id="footInfo"></div><button class="btn sm install-btn hidden" style="margin-top:10px" onclick="installApp()">📲 أضف غراوس إلى شاشة هاتفك</button></footer>
 
 <div class="cartbar hidden" id="cartBar">

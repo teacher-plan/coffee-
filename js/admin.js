@@ -9,8 +9,7 @@ async function init() {
   settings = await loadSettings();
   document.getElementById('cafeName').textContent = settings.cafe_name + ' — الإدارة';
   document.getElementById('who').textContent = me.full_name + ' (' + ROLE_LABELS[me.role] + ')';
-  if (isAdmin()) document.getElementById('cashierLink').classList.remove('hidden');
-  else { document.querySelectorAll('[data-admin]').forEach(b => b.remove()); document.getElementById('acceptBox').classList.add('hidden'); }
+  if (!isAdmin()) { document.querySelectorAll('[data-admin]').forEach(b => b.remove()); document.getElementById('acceptBox').classList.add('hidden'); }
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   document.querySelectorAll('#presets button').forEach(b => b.onclick = () => setPreset(b.dataset.p));
   ['dFrom', 'dTo'].forEach(id => document.getElementById(id).onchange = () =>
@@ -517,6 +516,31 @@ async function loadStaff() {
 async function updateStaff(uid, patch) {
   const { error } = await sb.from('staff').update(patch).eq('user_id', uid);
   toast(error ? errMsg(error) : 'تم التحديث', error ? 'error' : 'success');
+}
+
+// ======================= رابط الكاشير =======================
+// الكاشير يدخل برابط فيه مفتاح سري بدل اسم مستخدم وكلمة مرور؛ إنشاء رابط جديد يغيّر المفتاح
+async function makeCashierLink() {
+  if (!confirm('إنشاء رابط كاشير جديد؟\nالرابط القديم لن يفتح على أجهزة جديدة، والجهاز المفتوح حالياً يبقى يعمل.')) return;
+  const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(28));
+  const key = Array.from(r, x => a[x % a.length]).join('');
+  let { data: st } = await sb.from('staff').select('user_id,username').eq('role', 'cashier').eq('active', true)
+    .order('created_at').limit(1).maybeSingle();
+  if (st) {
+    const { error } = await sb.rpc('admin_set_staff_password', { p_user_id: st.user_id, p_password: key });
+    if (error) return toast(errMsg(error), 'error');
+  } else {
+    const { error } = await sb.rpc('admin_create_staff', { p_username: 'cashier', p_password: key, p_full_name: 'الكاشير', p_role: 'cashier' });
+    if (error) return toast(errMsg(error), 'error');
+    st = { username: 'cashier' };
+  }
+  const url = baseUrl() + 'cashier.html#u=' + encodeURIComponent(st.username) + '&k=' + key;
+  openModal(`<h2>🔗 رابط الكاشير</h2>
+    <p class="muted small">افتحه مرة واحدة على جهاز الكاشير فيفتح مباشرة بعد ذلك دون تسجيل دخول. عامله ككلمة مرور: لا تنشره، فمن يملكه يرى الطلبات.</p>
+    <div style="max-width:220px;margin:0 auto">${qrSVG(url)}</div>
+    <input readonly dir="ltr" value="${esc(url)}" onclick="this.select()" style="margin-top:10px;font-size:14px">
+    <div class="row" style="margin-top:12px"><button class="btn primary" style="flex:1" onclick="navigator.clipboard.writeText('${url}').then(()=>toast('تم نسخ الرابط','success'))">📋 نسخ الرابط</button>
+    <button class="btn" onclick="closeModal()">إغلاق</button></div>`);
 }
 
 function randomPass() {

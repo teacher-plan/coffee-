@@ -1,8 +1,8 @@
 {
   "id": "graos-staff",
-  "name": "غراوس — الإدارة والكاشير",
+  "name": "غراوس — لوحة الإدارة",
   "short_name": "إدارة غراوس",
-  "description": "لوحة الإدارة وشاشة الكاشير لمقهى غراوس",
+  "description": "لوحة إدارة مقهى غراوس",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "login.html?app=1",
@@ -11,12 +11,45 @@
   "background_color": "#3a281f",
   "theme_color": "#3a281f",
   "icons": [
-    { "src": "assets/img/staff-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/img/staff-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "assets/img/staff-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/img/staff-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/img/staff-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/img/staff-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "شاشة الكاشير", "url": "cashier.html", "icons": [{ "src": "assets/img/staff-192.png", "sizes": "192x192" }] },
-    { "name": "لوحة الإدارة", "url": "admin.html", "icons": [{ "src": "assets/img/staff-192.png", "sizes": "192x192" }] }
+    {
+      "name": "شاشة الكاشير",
+      "url": "cashier.html",
+      "icons": [
+        {
+          "src": "assets/img/staff-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "لوحة الإدارة",
+      "url": "admin.html",
+      "icons": [
+        {
+          "src": "assets/img/staff-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

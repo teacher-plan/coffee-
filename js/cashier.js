@@ -8,7 +8,7 @@ const T = {
     install: '📲 تثبيت التطبيق', newOrder: '＋ طلب جديد', stock: '📦 توفر الأصناف', admin: 'لوحة الإدارة', logout: 'خروج', pwd: '🔑 كلمة المرور',
     fAll: 'الكل', fTables: '🪑 طاولات', fCars: '🚗 سيارات', fTakeaway: '🥡 سفري', connecting: '● جارٍ الاتصال…',
     live: '● متصل — التحديث لحظي', reconnecting: '● إعادة الاتصال…',
-    colNew: '🆕 جديد', colPrep: '⏳ قيد التحضير', colReady: '✅ جاهز للتسليم', till: 'صندوق اليوم', doneToday: 'طلبات اليوم المنتهية',
+    colNew: '🆕 جديد', colPrep: '💵 بانتظار الدفع', colReady: '✅ جاهز للتسليم', payHint: 'اختر طريقة الدفع لإنهاء الطلب', finish: '✓ إنهاء الطلب', till: 'صندوق اليوم', doneToday: 'طلبات اليوم المنتهية',
     thType: 'النوع', thTime: 'الوقت', thTotal: 'الإجمالي', thStatus: 'الحالة', thPay: 'الدفع',
     stockTitle: 'توفر الأصناف', stockHint: 'الصنف غير المتوفر يظهر للزبائن "نفد" ولا يمكن طلبه.',
     none: 'لا يوجد', title: 'شاشة الكاشير', table: 'طاولة', takeaway: '🥡 سفري', min: 'د',
@@ -31,7 +31,7 @@ const T = {
     install: '📲 Install app', newOrder: '＋ New order', stock: '📦 Item stock', admin: 'Admin panel', logout: 'Log out', pwd: '🔑 Password',
     fAll: 'All', fTables: '🪑 Tables', fCars: '🚗 Cars', fTakeaway: '🥡 Takeaway', connecting: '● Connecting…',
     live: '● Connected — live updates', reconnecting: '● Reconnecting…',
-    colNew: '🆕 New', colPrep: '⏳ Preparing', colReady: '✅ Ready to serve', till: "Today's till", doneToday: "Today's completed orders",
+    colNew: '🆕 New', colPrep: '💵 Awaiting payment', colReady: '✅ Ready to serve', payHint: 'Choose the payment method to complete the order', finish: '✓ Complete order', till: "Today's till", doneToday: "Today's completed orders",
     thType: 'Type', thTime: 'Time', thTotal: 'Total', thStatus: 'Status', thPay: 'Payment',
     stockTitle: 'Item stock', stockHint: 'Unavailable items show as "Sold out" to customers and cannot be ordered.',
     none: 'None', title: 'Cashier', table: 'Table', takeaway: '🥡 Takeaway', min: 'min',
@@ -63,7 +63,6 @@ function applyLang() {
   document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   document.getElementById('langBtn').textContent = lang === 'en' ? 'عربي' : 'EN';
-  if (me) document.getElementById('who').textContent = me.full_name + ' (' + t('roles')[me.role] + ')';
   updateAlertBtn();
 }
 function toggleLang() {
@@ -72,12 +71,28 @@ function toggleLang() {
   applyLang(); render();
 }
 
+// الدخول برابط الكاشير: cashier.html#u=اسم_المستخدم&k=المفتاح — مرة واحدة ثم تبقى الجلسة محفوظة على الجهاز
+async function cashierAccess() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const fail = () => { document.getElementById('noAccess').classList.remove('hidden'); document.getElementById('startShift')?.remove(); throw new Error('no access'); };
+  if (h.get('u') && h.get('k')) {
+    history.replaceState(null, '', location.pathname);   // إخفاء المفتاح من شريط العنوان
+    await sb.auth.signOut({ scope: 'local' });
+    const { error } = await sb.auth.signInWithPassword({ email: h.get('u').toLowerCase() + '@staff.graos', password: h.get('k') });
+    if (error) fail();
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) fail();
+  const { data: staff } = await sb.from('staff').select('*').eq('user_id', session.user.id).maybeSingle();
+  if (!staff || !staff.active || !['admin', 'cashier'].includes(staff.role)) fail();
+  return staff;
+}
+
 async function init() {
   applyLang();
-  me = await requireRole(['admin', 'cashier']);
+  me = await cashierAccess();
   settings = await loadSettings();
   document.getElementById('cafeName').textContent = settings.cafe_name;
-  if (me.role === 'admin') document.getElementById('adminLink').classList.remove('hidden');
   document.getElementById('fTakeaway').classList.toggle('hidden', !settings.takeaway_enabled);
   const { data: names } = await sb.from('menu_items').select('id,name_en');
   (names || []).forEach(r => { if (r.name_en) enNames[r.id] = r.name_en; });
@@ -97,6 +112,7 @@ async function init() {
       el.style.color = st === 'SUBSCRIBED' ? 'var(--ok)' : 'var(--warn)';
     });
   updateAlertBtn();
+  subscribePush();
   setInterval(alarmTick, 1000);
   setInterval(reload, 30000);       // احتياط في حال انقطع الاتصال اللحظي
   setInterval(render, 60000);       // تحديث عدّاد الدقائق
@@ -131,8 +147,9 @@ function whereOf(o) {
 
 function render(fresh = []) {
   const list = orders.filter(o => filter === 'all' || o.order_type === filter);
-  for (const st of ['new', 'preparing', 'ready']) {
-    const arr = list.filter(o => o.status === st);
+  // سير مبسّط: جديد ← (استلام) ← بانتظار الدفع ← (الدفع) ← منتهٍ
+  for (const st of ['new', 'preparing']) {
+    const arr = list.filter(o => st === 'new' ? o.status === 'new' : ['preparing', 'ready'].includes(o.status));
     document.getElementById('c-' + st).textContent = arr.length;
     document.getElementById('col-' + st).innerHTML = arr.map(o => cardHTML(o, fresh.includes(o.id))).join('') || `<div class="empty">${t('none')}</div>`;
   }
@@ -170,7 +187,7 @@ function payButtons(o) {
 
 function cardHTML(o, isFresh) {
   const mins = minutesAgo(o.created_at);
-  const next = { new: ['preparing', t('startPrep')], preparing: ['ready', t('markReady')], ready: ['delivered', t('delivered')] }[o.status];
+  const isNew = o.status === 'new', unpaid = o.payment_status === 'unpaid';
   return `<div class="order ${o.status} ${o.status === 'new' ? 'ringing' : ''}">
     <div class="head"><span class="no num">#${o.order_no}</span><span class="where">${whereOf(o)}</span><span class="spacer"></span>
       <span class="${mins >= 15 && o.status !== 'ready' ? 'late' : 'muted'} small">${timeOf(o.created_at)} · ${mins} ${t('min')}</span></div>
@@ -179,8 +196,9 @@ function cardHTML(o, isFresh) {
     ${o.notes ? `<div class="note">📝 ${esc(o.notes)}</div>` : ''}
     <div class="row"><b class="num">${money(o.total)}</b><span class="badge ${o.payment_status}">${o.payment_status === 'paid' ? t('paid') + ' · ' + t('pay')[o.payment_method] : t('unpaid')}</span></div>
     <div class="acts">
-      <button class="btn main-act ${o.status === 'new' ? 'accept-btn' : 'primary'}" onclick="setStatus('${o.id}','${next[0]}')">${next[1]}</button>
-      ${o.payment_status === 'unpaid' ? payButtons(o) : ''}
+      ${isNew ? `<button class="btn main-act accept-btn" onclick="setStatus('${o.id}','preparing')">${t('startPrep')}</button>`
+        : unpaid ? `<div class="small muted">${t('payHint')}</div>${payButtons(o)}`
+        : `<button class="btn main-act primary" onclick="setStatus('${o.id}','delivered')">${t('finish')}</button>`}
       <div class="sub-acts"><button class="btn sm" onclick="printOrder('${o.id}')">${t('print')}</button>
       ${o.status === 'new' ? `<span class="spacer"></span><button class="btn sm danger" onclick="cancelOrder('${o.id}')">${t('cancel')}</button>` : ''}</div>
     </div></div>`;
@@ -197,7 +215,10 @@ function setStatus(id, status) { return update(id, { status }).then(ok => { alar
 function pay(id, method) {
   const o = orders.find(x => x.id === id);
   if (!confirm(t('confirmPay')(money(o.total), t('pay')[method], o.order_no))) return;
-  update(id, { payment_status: 'paid', payment_method: method }).then(ok => ok && toast(t('payDone'), 'success'));
+  // الدفع يُنهي الطلب مباشرة وينقله إلى طلبات اليوم المنتهية
+  const patch = { payment_status: 'paid', payment_method: method };
+  if (o.status !== 'new') patch.status = 'delivered';
+  update(id, patch).then(ok => { if (ok) { toast(t('payDone'), 'success'); if (patch.status) reload(); } });
 }
 
 function cancelOrder(id) {
@@ -230,6 +251,7 @@ async function enableSound() {
   keepAwake();
   localStorage.setItem('cashierAlerts', '1');
   if (perm === 'granted') {
+    subscribePush();
     showNote(t('notifOkT'), t('notifOkB'), 'test');
     toast(t('alertsToast'), 'success');
   } else if (perm === 'denied') {
@@ -240,12 +262,30 @@ async function enableSound() {
   beep();
   updateAlertBtn();
 }
+// اشتراك الجهاز في إشعارات الدفع: تصل حتى لو كان التطبيق مغلقاً أو في الخلفية
+async function subscribePush() {
+  try {
+    if (!('PushManager' in window) || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    const key = Uint8Array.from(atob(VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const j = sub.toJSON();
+    const { data: { session } } = await sb.auth.getSession();
+    await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: session.user.id });
+  } catch (e) { console.warn('push', e); }
+}
+// عند استلام كل الطلبات: إزالة إشعارات الطلبات الجديدة من شاشة الجهاز
+async function clearPushNotes() {
+  try { const reg = await navigator.serviceWorker.getRegistration(); (await reg?.getNotifications({ tag: 'graos-new' }))?.forEach(n => n.close()); } catch (e) {}
+}
+
 function updateAlertBtn() {
   const b = document.getElementById('soundBtn'); if (!b) return;
   const notif = 'Notification' in window && Notification.permission === 'granted';
   const sound = audioCtx && audioCtx.state === 'running';
-  b.textContent = sound && notif ? t('alertsOn') : notif ? t('tapSound') : t('enableAlerts');
-  b.classList.toggle('primary', !(sound && notif));
+  b.textContent = notif ? t('tapSound') : t('enableAlerts');
+  b.classList.toggle('primary', true);
+  b.classList.toggle('hidden', !!(sound && notif));   // كل شيء مفعّل: لا داعي للزر
 }
 // منع إطفاء الشاشة أثناء العمل (إن كان الجهاز يدعم ذلك)
 async function keepAwake() {
@@ -313,6 +353,8 @@ function alarmTick(now = false) {
   document.title = n ? (Math.floor(Date.now() / 1000) % 2 ? '🔔🔔 ' : '') + `(${n}) ` + t('title') : t('title');
   if (n && (now || Date.now() - lastRing > 2300)) { lastRing = Date.now(); ringOnce(); }
   if (!n && navigator.vibrate) navigator.vibrate(0);
+  if (!n && alarmTick.had) clearPushNotes();
+  alarmTick.had = n > 0;
 }
 function startShift() {
   document.getElementById('startShift').classList.add('hidden');

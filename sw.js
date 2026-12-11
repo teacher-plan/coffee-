@@ -1,10 +1,10 @@
 // عامل الخدمة لتطبيق غراوس: تحميل أسرع، يعمل عند ضعف الشبكة، وإشعارات الكاشير
-const VERSION = 'graos-v10';
+const VERSION = 'graos-v11';
 const SHELL = [
-  './', 'index.html', 'menu.html', 'track.html', 'login.html', 'cashier.html', 'admin.html',
+  './', 'index.html', 'menu.html', 'login.html', 'cashier.html', 'admin.html',
   'css/style.css', 'js/common.js', 'js/menu.js', 'js/cashier.js', 'js/admin.js', 'js/supabase-config.js',
   'js/vendor/supabase.js', 'js/vendor/qrcode.js',
-  'manifest.json', 'manifest-staff.json',
+  'manifest.json', 'manifest-staff.json', 'manifest-cashier.json',
   'assets/img/logo.png', 'assets/img/logo-light.png', 'assets/img/mark.png', 'assets/img/favicon.png',
   'assets/img/beans.svg', 'assets/img/coaster.svg',
   'assets/img/icon-192.png', 'assets/img/icon-512.png', 'assets/img/staff-192.png', 'assets/img/staff-512.png',
@@ -50,5 +50,16 @@ self.addEventListener('notificationclick', e => {
     const open = list.find(c => c.url.split('?')[0] === target.split('?')[0]);
     if (open) return open.focus();
     return self.clients.openWindow(target);
+  }));
+});
+
+// إشعار دفع من الخادم: طلب جديد لم يُستلم (يتكرر كل 20 ثانية حتى الاستلام)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) {}
+  e.waitUntil(self.registration.showNotification(d.title || '🔔 طلب جديد', {
+    body: d.body || '', tag: 'graos-new', renotify: true, requireInteraction: true,
+    vibrate: [400, 150, 400, 150, 400], icon: 'assets/img/staff-192.png', badge: 'assets/img/favicon.png',
+    data: { url: d.url || 'cashier.html' },
   }));
 });

@@ -28,7 +28,7 @@ async function init() {
   renderInfo(s); renderGreeting(); renderOpenState(s);
   document.getElementById('q').addEventListener('input', e => filterMenu(e.target.value));
   document.getElementById('closedMsg').classList.toggle('hidden', s.accepting_orders);
-  renderWhere(); renderFeatured(); renderMenu(); renderCartBar(); showLastOrder();
+  renderWhere(); renderFeatured(); renderMenu(); renderCartBar();
   // نوع طلب معطّل (مثل رابط سفري قديم) → نسأل الزبون من جديد
   const enabled = { dine_in: s.dine_in_enabled, car: s.car_enabled, takeaway: s.takeaway_enabled };
   const badType = state.type && !enabled[state.type];
@@ -391,18 +391,15 @@ async function sendOrder() {
   const o = data[0];
   localStorage.setItem('customer', JSON.stringify({ name: args.p_customer_name.trim(), phone: ph.phone }));
   state.cart = {}; saveCart();
-  const mine = JSON.parse(localStorage.getItem('myOrders') || '[]').filter(x => Date.now() - x.t < 12 * 3600e3);
-  mine.unshift({ id: o.order_id, no: o.order_no, t: Date.now() });
-  localStorage.setItem('myOrders', JSON.stringify(mine.slice(0, 5)));
-  location.href = 'track.html?new=1&id=' + o.order_id;
+  closeCart();
+  showDone(o.order_no);
 }
 
-function showLastOrder() {
-  const mine = JSON.parse(localStorage.getItem('myOrders') || '[]').filter(x => Date.now() - x.t < 12 * 3600e3);
-  if (!mine.length) return;
-  const el = document.getElementById('lastOrder');
-  el.innerHTML = mine.slice(0, 2).map(m => `<a class="btn sm" href="track.html?id=${m.id}">📦 متابعة طلبي #${m.no}</a>`).join(' ');
-  el.classList.remove('hidden');
+// تأكيد بسيط بعد الإرسال (لا يوجد تتبع للطلب)
+function showDone(no) {
+  document.getElementById('doneNo').textContent = '#' + no;
+  document.getElementById('doneModal').classList.remove('hidden');
+  navigator.vibrate?.([30, 60, 30]);
 }
 
 async function callService(type) {
