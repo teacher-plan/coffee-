@@ -175,6 +175,70 @@ async function loadLive() {
     [...Array(24).keys()].map(h => ({ x: hourLabel(h), v: Number(map[h]?.amount || 0), tip: `${hourLabel(h)}: ${omr(map[h]?.amount || 0)} — ${map[h]?.count || 0} طلب` })), 3);
 }
 
+// ======================= تقرير إغلاق اليوم =======================
+// يوم العمل من 4 فجراً إلى 4 فجراً، فطلبات ما بعد منتصف الليل تُحسب لنفس الليلة
+const workDay = () => muscatDate(new Date(Date.now() - 4 * 3600e3));
+let closeRep = null;
+
+async function openCloseReport(day = workDay()) {
+  const { data: r, error } = await sb.rpc('day_close_report', { p_day: day });
+  if (error) return toast(errMsg(error), 'error');
+  closeRep = r;
+  const today = workDay(), yest = addDays(today, -1);
+  const dayName = d => d === today ? 'اليوم' : d === yest ? 'أمس' : DAYS[new Date(d + 'T12:00:00Z').getUTCDay()];
+  const ln = (k, v, cls = '') => `<div class="ln ${cls}"><span>${k}</span><b class="num">${v}</b></div>`;
+  const hr = h => `${hourLabel(h)} – ${hourLabel((h + 1) % 24)}`;
+  openModal(`<div class="row"><h2 style="margin:0">📋 تقرير الإغلاق</h2><span class="spacer"></span><button class="btn sm" onclick="closeModal()" aria-label="إغلاق">✕</button></div>
+    <div class="rep-days tabs">
+      <button class="${day === today ? 'active' : ''}" onclick="openCloseReport('${today}')">اليوم</button>
+      <button class="${day === yest ? 'active' : ''}" onclick="openCloseReport('${yest}')">أمس</button>
+      <input type="date" value="${day}" max="${today}" style="width:auto;flex:1" onchange="this.value && openCloseReport(this.value)">
+    </div>
+    <div class="rep">
+      <div class="total"><span class="muted">${dayName(day)} ${day}</span><b>${omr(r.sales)}</b>
+        <span>${r.orders ? 'من ' + nOrders(r.orders) + (r.avg > 0 ? ' · متوسط الطلب ' + omr(r.avg) : '') : 'لا توجد طلبات في هذا اليوم'}</span></div>
+      ${ln(`💵 نقداً (${r.cash_n})`, omr(r.cash), 'key')}
+      <div class="small muted" style="margin:-2px 0 6px">هذا المبلغ يجب أن يكون في الدرج.</div>
+      ${ln(`💳 بطاقة (${r.card_n})`, omr(r.card))}
+      ${ln(`📲 تحويل (${r.transfer_n})`, omr(r.transfer))}
+      ${r.unpaid_n ? ln(`⚠️ لم يُسجَّل دفعها (${r.unpaid_n})`, omr(r.unpaid), 'warn') : ''}
+      ${r.cancelled_n ? ln(`✖ ملغاة (${r.cancelled_n})`, omr(r.cancelled)) : ''}
+      ${r.orders ? `<h4>عن اليوم</h4>
+        ${ln('🪑 طاولات / 🚗 سيارات', `${r.dine_in_n} / ${r.car_n}`)}
+        ${r.busiest_h != null ? ln('🕐 أكثر وقت زحمة', `${hr(r.busiest_h)} (${nOrders(r.busiest_n)})`) : ''}
+        ${ln('⏱ أول طلب / آخر طلب', `${fmtTime(r.first_at)} / ${fmtTime(r.last_at)}`)}
+        ${r.top.length ? `<h4>⭐ الأكثر طلباً</h4>` + r.top.map((x, i) => ln(`${i + 1}. ${esc(x.name)}`, x.qty + ' ×')).join('') : ''}` : ''}
+    </div>
+    ${r.unpaid_n ? '<p class="small" style="color:var(--bad);font-weight:700">يوجد طلبات لم يُسجَّل دفعها — راجعها مع الكاشير قبل الإغلاق.</p>' : ''}
+    <div class="rep-acts">
+      <button class="btn wa" onclick="shareCloseReport()">إرسال على واتساب</button>
+      <button class="btn" onclick="copyCloseReport()">📋 نسخ</button>
+      <button class="btn" onclick="printCloseReport()">🖨 طباعة</button>
+      <button class="btn" onclick="closeModal()">إغلاق</button>
+    </div>`);
+}
+
+function closeReportText() {
+  const r = closeRep, L = [];
+  L.push(`📋 تقرير إغلاق ${settings.cafe_name || 'المقهى'}`, `📅 ${DAYS[new Date(r.day + 'T12:00:00Z').getUTCDay()]} ${r.day}`, '');
+  L.push(`💰 المبيعات: ${omr(r.sales)}`, `🧾 عدد الطلبات: ${r.orders}`, '');
+  L.push(`💵 نقداً: ${omr(r.cash)} (${r.cash_n})`, `💳 بطاقة: ${omr(r.card)} (${r.card_n})`, `📲 تحويل: ${omr(r.transfer)} (${r.transfer_n})`);
+  if (r.unpaid_n) L.push(`⚠️ لم يُسجَّل دفعها: ${omr(r.unpaid)} (${r.unpaid_n})`);
+  if (r.cancelled_n) L.push(`✖ ملغاة: ${r.cancelled_n} (${omr(r.cancelled)})`);
+  if (r.top.length) { L.push('', '⭐ الأكثر طلباً:'); r.top.slice(0, 3).forEach((x, i) => L.push(`${i + 1}. ${x.name} — ${x.qty}`)); }
+  return L.join('\n');
+}
+function shareCloseReport() { window.open('https://wa.me/?text=' + encodeURIComponent(closeReportText()), '_blank'); }
+function copyCloseReport() { navigator.clipboard.writeText(closeReportText()).then(() => toast('تم نسخ التقرير ✅', 'success'), () => toast('لم يتم النسخ', 'error')); }
+function printCloseReport() {
+  const w = window.open('', '_blank', 'width=380,height=640');
+  if (!w) return toast('اسمح بالنوافذ المنبثقة للطباعة', 'error');
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الإغلاق</title>
+    <style>@page{margin:0}body{font-family:Tahoma,sans-serif;width:72mm;margin:0 auto;padding:4mm 0;font-size:12px;white-space:pre-wrap;line-height:1.6}</style></head>
+    <body>${esc(closeReportText())}<script>window.onload=()=>{window.print();setTimeout(()=>window.close(),300)}<\/script></body></html>`);
+  w.document.close();
+}
+
 async function toggleAccepting(e) {
   const v = e.target.checked;
   if (!v && !confirm('إيقاف استقبال الطلبات؟ لن يستطيع الزبائن الطلب من المنيو.')) { e.target.checked = true; return; }
