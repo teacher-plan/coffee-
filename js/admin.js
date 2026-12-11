@@ -31,15 +31,31 @@ async function init() {
 }
 function liveRefresh() { if (tab !== 'live') return; clearTimeout(liveT); liveT = setTimeout(loadLive, 500); }
 
+// 4 أقسام رئيسية، وبعضها فيه صفحات فرعية
+const GROUPS = {
+  live: [['live', 'اليوم']],
+  sales: [['analytics', '📊 ملخص المبيعات'], ['orders', '🧾 كل الطلبات']],
+  menu: [['menu', 'المنيو']],
+  settings: [['settings', '🏪 بيانات المقهى'], ['tables', '🔳 الطاولات و QR'], ['activity', '🔔 سجل النشاط']],
+};
+const groupOf = t => Object.keys(GROUPS).find(g => GROUPS[g].some(([x]) => x === t));
+
 function showTab(t) {
+  if (GROUPS[t]) t = GROUPS[t][0][0];
   tab = t;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  const g = groupOf(t), sub = document.getElementById('subtabs');
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === g));
+  sub.classList.toggle('hidden', GROUPS[g].length < 2);
+  sub.innerHTML = GROUPS[g].map(([x, l]) => `<button class="${x === t ? 'active' : ''}" onclick="showTab('${x}')">${l}</button>`).join('');
+  window.scrollTo({ top: 0 });
   document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + t));
   document.getElementById('rangeBox').classList.toggle('hidden', !['analytics', 'orders', 'activity'].includes(t));
   loadTab();
 }
 
 function setPreset(p, load = true) {
+  if (p === 'custom') { document.getElementById('customRange').classList.toggle('hidden'); return; }
+  document.getElementById('customRange').classList.add('hidden');
   const today = muscatDate();
   let from = today, to = today;
   if (p === 'yesterday') from = to = addDays(today, -1);
@@ -97,47 +113,66 @@ function hbars(el, rows, fmt = v => omr(v), empty = 'لا توجد بيانات'
 const HEAT = ['#f7f0e7', '#ead6c2', '#d2ad8c', '#b07c55', '#7d4e30', '#3a281f'];
 
 // ======================= الآن =======================
+const nOrders = n => n === 1 ? 'طلب واحد' : n === 2 ? 'طلبان' : n <= 10 ? `${n} طلبات` : `${n} طلباً`;
+
 async function loadLive() {
   const { data: r, error } = await sb.rpc('live_status');
   if (error) return toast(errMsg(error), 'error');
-  document.getElementById('liveUpdated').textContent = 'آخر تحديث ' + fmtTime(new Date());
+  const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Muscat', hour: 'numeric', hour12: false }));
+  document.getElementById('greet').textContent = (h < 12 ? '☀️ صباح الخير' : '🌙 مساء الخير') + (me.full_name && me.full_name !== 'المدير' ? '، ' + me.full_name : '');
+  document.getElementById('liveUpdated').textContent = 'محدّث تلقائياً · ' + fmtTime(new Date());
+
+  // مفتاح فتح المقهى
   document.getElementById('acceptToggle').checked = r.accepting;
-  document.getElementById('acceptLabel').textContent = r.accepting ? 'نستقبل الطلبات' : 'الطلبات متوقفة';
+  document.getElementById('acceptBox').classList.toggle('off', !r.accepting);
+  document.getElementById('acceptLabel').textContent = r.accepting ? '🟢 المقهى يستقبل الطلبات' : '🔴 الطلبات متوقفة';
+  document.getElementById('acceptSub').textContent = r.accepting ? 'اضغط للإيقاف المؤقت' : 'اضغط لفتح الطلبات';
 
-  document.getElementById('liveKpis').innerHTML =
-    tile('مبيعات اليوم حتى الآن', omr(r.sales), delta(r.sales, r.sales_y, 'عن أمس بنفس الوقت') + delta(r.sales, r.sales_w, 'عن نفس اليوم الأسبوع الماضي'), 'hero') +
-    tile('طلبات اليوم', r.orders, delta(r.orders, r.orders_y, 'عن أمس بنفس الوقت')) +
-    tile('متوسط وقت التحضير', r.prep_avg != null ? r.prep_avg + ' د' : '—', `<div class="sub">من الطلب حتى جاهز</div>`) +
-    tile('غير مدفوع اليوم', omr(r.unpaid_amount), r.unpaid_delivered ? `<div class="delta down">${r.unpaid_delivered} طلب سُلّم دون دفع</div>` : '<div class="sub">لا يوجد طلب مُسلَّم غير مدفوع</div>');
+  // المبيعات بجملة واضحة
+  const sales = Number(r.sales), y = Number(r.sales_y);
+  document.getElementById('tSales').textContent = omr(sales);
+  document.getElementById('tOrders').textContent = r.orders ? 'من ' + (r.orders === 2 ? 'طلبين' : nOrders(r.orders)) : 'لا طلبات بعد اليوم';
+  const cmp = document.getElementById('tCompare');
+  cmp.textContent = !sales && !y ? 'بداية يوم جديد ☕'
+    : !y ? 'أمس في هذا الوقت لم يكن هناك مبيعات 👍'
+    : sales > y * 1.05 ? 'أكثر من أمس في نفس الوقت 👍'
+    : sales < y * 0.95 ? 'أقل من أمس في نفس الوقت' : 'مثل أمس تقريباً';
+  document.getElementById('tPays').innerHTML = [['💵 نقداً', r.cash], ['💳 بطاقة', r.card], ['📲 تحويل', r.transfer]]
+    .map(([l, v]) => `<div><small>${l}</small><b class="num">${omr(v)}</b></div>`).join('');
 
-  const st = (icon, label, n, alert) => `<div class="st ${alert && n ? 'alert' : ''}"><span style="font-size:1.4rem">${icon}</span><div><b class="num">${n}</b><div class="small">${label}</div></div></div>`;
-  document.getElementById('liveStatus').innerHTML = st('🆕', 'جديد', r.new) + st('⏳', 'قيد التحضير', r.preparing) + st('✅', 'جاهز للتسليم', r.ready) +
-    st('🐢', 'متأخر +15 د', r.late, true) + st('🙋', 'نداءات مفتوحة', r.service_open, true) + st('✖', 'ملغي اليوم', r.cancelled, true);
-
+  // يحتاج انتباهك — يظهر فقط عند وجود شيء
   const al = [];
-  if (!r.accepting) al.push(['⛔', '<b>استقبال الطلبات متوقف</b> — الزبائن لا يستطيعون الطلب الآن.']);
-  if (r.late) al.push(['🐢', `<b>${r.late} طلب متأخر</b> أكثر من 15 دقيقة ولم يجهز بعد.`]);
-  if (r.unpaid_delivered) al.push(['💸', `<b>${r.unpaid_delivered} طلب سُلِّم دون تسجيل الدفع</b> — راجع الكاشير.`]);
-  if (r.service_open) al.push(['🙋', `<b>${r.service_open} نداء من الطاولات</b> بانتظار الرد.`]);
-  if (r.out_of_stock.length) al.push(['📦', `<b>أصناف نفدت:</b> ${r.out_of_stock.map(esc).join('، ')}`]);
-  if (r.cancelled >= 3) al.push(['✖', `<b>${r.cancelled} طلبات ملغاة اليوم</b> — راجع الأسباب في سجل النشاط.`]);
+  if (!r.accepting) al.push(['⛔', '<b>الطلبات متوقفة</b> — الزبائن لا يستطيعون الطلب من المنيو الآن.']);
+  if (r.late) al.push(['⏰', r.late === 1 ? `<b>طلب #${r.late_oldest} لم يُستلم منذ ${r.late_mins} دقائق</b> — نبّه الكاشير.` : `<b>${r.late} طلبات لم تُستلم</b>، أقدمها منذ ${r.late_mins} دقيقة — نبّه الكاشير.`]);
+  if (r.service_open) al.push(['🙋', `<b>${r.service_open === 1 ? 'زبون ينادي' : r.service_open + ' نداءات'}</b> من الطاولات بانتظار الرد.`]);
+  if (r.out_of_stock.length) al.push(['📦', `<b>نفد:</b> ${r.out_of_stock.map(esc).join('، ')}`]);
+  if (r.cancelled >= 3) al.push(['✖', `<b>${r.cancelled} طلبات ملغاة اليوم</b> — أسبابها في الإعدادات ← سجل النشاط.`]);
+  const card = document.getElementById('attnCard');
+  card.classList.toggle('ok', !al.length);
+  document.getElementById('attnTitle').textContent = al.length ? '⚠️ يحتاج انتباهك' : '✅ كل شيء تمام';
   document.getElementById('liveAlerts').innerHTML = al.length ? al.map(([i, t]) => `<li><span class="ic">${i}</span><span>${t}</span></li>`).join('')
-    : '<li><span class="ic">✅</span><span>كل شيء تحت السيطرة، لا توجد تنبيهات.</span></li>';
+    : '<li><span class="muted">لا يوجد ما يحتاج انتباهك الآن.</span></li>';
 
-  hbars(document.getElementById('liveCash'), [
-    { label: '💵 نقداً', v: r.cash }, { label: '💳 بطاقة', v: r.card }, { label: '📲 تحويل', v: r.transfer }].filter(x => x.v > 0), omr, 'لم يُحصَّل شيء اليوم بعد');
+  // حقائق اليوم
+  const busiest = [...r.by_hour].sort((a, b) => b.count - a.count)[0];
+  const hr = x => { const a = hourLabel(x), b = hourLabel((x + 1) % 24); return `${a} – ${b}`; };
+  const facts = [
+    ['⭐', 'الأكثر طلباً اليوم', r.top_today[0] ? `${esc(r.top_today[0].name)} (${r.top_today[0].qty})` : 'لا يوجد بعد'],
+    ['🕐', 'أكثر وقت زحمة', busiest ? `${hr(busiest.h)} (${nOrders(busiest.count)})` : 'لا يوجد بعد'],
+    ['💵', 'بانتظار الدفع الآن', r.awaiting_pay ? `${nOrders(r.awaiting_pay)} — ${omr(r.awaiting_pay_amount)}` : 'لا يوجد'],
+  ];
+  document.getElementById('tFacts').innerHTML = facts.map(([i, k, v]) => `<div class="fact"><span class="fi">${i}</span><div><small>${k}</small><b>${v}</b></div></div>`).join('');
+
+  // التفاصيل (مطوية)
   hbars(document.getElementById('liveTop'), r.top_today.map(x => ({ label: x.name, v: x.qty })), v => v + ' ×', 'لا طلبات اليوم بعد');
-
   document.getElementById('liveFeed').innerHTML = r.recent.map(o => `<div class="row-o"><span class="no num">${o.order_no}</span>
     <div style="flex:1;min-width:0"><div class="small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.items || '')}</div>
     <div class="small muted">${TYPE_LABELS[o.order_type]} ${esc(o.table_label || o.car_plate || '')} · ${fmtTime(o.created_at)}</div></div>
     <div style="text-align:left"><div class="num" style="font-weight:800">${omr(o.total)}</div><span class="badge ${o.status}">${STATUS_LABELS[o.status]}</span></div></div>`).join('')
     || '<div class="empty">لا طلبات اليوم بعد</div>';
-
   const map = Object.fromEntries(r.by_hour.map(x => [x.h, x]));
-  const hrs = [...Array(24).keys()];
   bars(document.getElementById('liveHours'), document.getElementById('liveHoursX'),
-    hrs.map(h => ({ x: hourLabel(h), v: Number(map[h]?.amount || 0), tip: `${hourLabel(h)}: ${omr(map[h]?.amount || 0)} — ${map[h]?.count || 0} طلب` })), 3);
+    [...Array(24).keys()].map(h => ({ x: hourLabel(h), v: Number(map[h]?.amount || 0), tip: `${hourLabel(h)}: ${omr(map[h]?.amount || 0)} — ${map[h]?.count || 0} طلب` })), 3);
 }
 
 async function toggleAccepting(e) {
@@ -145,7 +180,7 @@ async function toggleAccepting(e) {
   if (!v && !confirm('إيقاف استقبال الطلبات؟ لن يستطيع الزبائن الطلب من المنيو.')) { e.target.checked = true; return; }
   const { error } = await sb.from('settings').update({ accepting_orders: v }).eq('id', 1);
   if (error) { e.target.checked = !v; return toast(errMsg(error), 'error'); }
-  toast(v ? 'تم تشغيل استقبال الطلبات' : 'تم إيقاف استقبال الطلبات', 'success'); loadLive();
+  toast(v ? 'المقهى يستقبل الطلبات الآن ✅' : 'تم إيقاف الطلبات مؤقتاً', 'success'); loadLive();
 }
 
 // ======================= التحليلات =======================
@@ -228,7 +263,6 @@ async function loadAnalytics() {
   if (peak) ins.push(`⏰ ساعة الذروة: <b>${hourLabel(peak.h)}</b> (${peak.count} طلب) — تأكد من جاهزية الطاقم في هذا الوقت.`);
   if (r.by_category[0]) ins.push(`☕ القسم الأقوى: <b>${esc(r.by_category[0].name)}</b> بنسبة ${pct(r.by_category[0].amount)} من المبيعات.`);
   if (r.top_items[0]) ins.push(`🏆 الصنف الأكثر طلباً: <b>${esc(r.top_items[0].name)}</b> (${r.top_items[0].qty} مرة).`);
-  if (t.measured && t.late / t.measured > .2) ins.push(`🐢 ${Math.round(t.late / t.measured * 100)}% من الطلبات تجاوزت 15 دقيقة — متوسط التحضير ${t.to_ready_avg} د.`);
   if (cancelRate >= 5) ins.push(`✖ نسبة الإلغاء ${cancelRate}% — أكثر سبب: <b>${esc(r.cancel_reasons[0]?.reason || '')}</b>.`);
   if (r.slow_items.length) ins.push(`🐢 ${r.slow_items.length} صنف لم يُبع في هذه الفترة.`);
   if (Number(k.unpaid) > 0) ins.push(`💸 مبالغ غير محصّلة: <b>${omr(k.unpaid)}</b> في ${k.unpaid_orders} طلب.`);

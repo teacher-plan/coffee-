@@ -1,5 +1,5 @@
 // أدوات مشتركة بين كل الصفحات
-const STATUS_LABELS = { new: 'جديد', preparing: 'قيد التحضير', ready: 'جاهز', delivered: 'تم التسليم', cancelled: 'ملغي' };
+const STATUS_LABELS = { new: 'جديد', preparing: 'بانتظار الدفع', ready: 'بانتظار الدفع', delivered: 'منتهٍ', cancelled: 'ملغي' };
 const TYPE_LABELS = { dine_in: 'طاولة', car: 'سيارة', takeaway: 'سفري' };
 const PAY_LABELS = { cash: 'نقداً', card: 'بطاقة', transfer: 'تحويل' };
 const ROLE_LABELS = { admin: 'مدير', accountant: 'محاسب', cashier: 'كاشير' };
