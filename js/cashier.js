@@ -145,7 +145,8 @@ async function reload() {
 
 function whereOf(o) {
   return o.order_type === 'dine_in' ? '🪑 ' + t('table') + ' ' + esc(o.table_label)
-    : o.order_type === 'car' ? '🚗 ' + esc(o.car_plate) + (o.car_color ? ' — ' + esc(o.car_color) : '') : t('takeaway');
+    : o.order_type === 'car' ? (lang === 'en' ? '🚗 ' + esc(carEn(o))
+      : '🚗 ' + esc(carAr(o)) + (carEn(o) !== carAr(o) ? `<small class="car-en" dir="ltr">${esc(carEn(o))}</small>` : '')) : t('takeaway');
 }
 
 function render(fresh = []) {
@@ -224,7 +225,10 @@ function pay(id, method) {
   update(id, patch).then(ok => {
     if (!ok) return;
     toast(t('payDone'), 'success');
-    if (method === 'cash' && localStorage.getItem('cashDrawer') === '1') openCashDrawer();   // فتح الدرج مع الدفع النقدي
+    // بعد تحديد طريقة الدفع: تُطبع الفاتورة مباشرة، ويُفتح الدرج مع الدفع النقدي (في أمر الطباعة نفسه)
+    const drawer = method === 'cash' && localStorage.getItem('cashDrawer') === '1';
+    if (localStorage.getItem('autoPrint') !== '0') printOrder(id, { drawer });
+    else if (drawer) openCashDrawer();
     if (patch.status) reload();
   });
 }
@@ -238,10 +242,10 @@ function cancelOrder(id) {
 // الطباعة: مباشرة عبر RawBT (الافتراضي على أندرويد) أو نافذة الطباعة العادية
 const isAndroid = /Android/i.test(navigator.userAgent);
 const printMode = () => localStorage.getItem('printMode') || (isAndroid ? 'direct' : 'dialog');
-function printOrder(id) {
+function printOrder(id, opts = {}) {
   const o = orders.find(x => x.id === id), items = [...o.order_items].sort((a, b) => a.id - b.id);
-  if (printMode() === 'direct') printReceiptDirect(o, items, settings).catch(e => toast(errMsg(e), 'error'));
-  else printReceipt(o, items, settings);
+  if (printMode() === 'direct') printReceiptDirect(o, items, settings, opts).catch(e => toast(errMsg(e), 'error'));
+  else { if (opts.drawer) openCashDrawer(); printReceipt(o, items, settings); }
 }
 function openPrinter() {
   const m = printMode(), en = lang === 'en';
@@ -257,6 +261,9 @@ function openPrinter() {
       ${[['576', en ? '80mm — 576 dots (recommended)' : '80مم — 576 نقطة (الموصى به)'], ['512', en ? '80mm narrow — 512 dots' : '80مم ضيّق — 512 نقطة'], ['384', en ? '58mm — 384 dots' : '58مم — 384 نقطة']]
         .map(([v, l]) => `<option value="${v}" ${(localStorage.getItem('paperDots') || '576') === v ? 'selected' : ''}>${l}</option>`).join('')}
     </select>
+    <label class="check" style="margin-top:12px"><input type="checkbox" ${localStorage.getItem('autoPrint') !== '0' ? 'checked' : ''}
+      onchange="localStorage.setItem('autoPrint', this.checked ? '1' : '0'); toast('${en ? 'Saved' : 'تم الحفظ'}', 'success')">
+      ${en ? 'Print the receipt automatically after choosing the payment method' : 'اطبع الفاتورة تلقائياً بعد اختيار طريقة الدفع'}</label>
     <button class="btn primary block" style="margin-top:10px" onclick="testPrint()">${en ? '🧾 Test print' : '🧾 طباعة تجريبية'}</button>
     <h3 style="margin-top:18px">${en ? '💵 Cash drawer' : '💵 درج النقود'}</h3>
     <label class="check"><input type="checkbox" ${localStorage.getItem('cashDrawer') === '1' ? 'checked' : ''}
@@ -360,7 +367,7 @@ async function showNote(title, body, tag, data = {}) {
 function notifyOrder(o) {
   const items = [...(o.order_items || [])].sort((a, b) => a.id - b.id).map(i => i.qty + '× ' + itemName(i)).join(lang === 'en' ? ', ' : '، ');
   if (o.order_type === 'car') {
-    const car = [o.car_plate && t('plate') + ' ' + o.car_plate, o.car_color].filter(Boolean).join(' — ');
+    const car = lang === 'en' ? carEn(o) : carAr(o) + (carEn(o) !== carAr(o) ? '\n' + carEn(o) : '');
     showNote(t('carNewT')(o.order_no), `${car}\n${items}\n${t('totalLbl')}: ${money(o.total)}`, 'order-' + o.id, { id: o.id });
   } else {
     showNote(t('tableNewT')(o.order_no, o.table_label || ''), `${items}\n${t('totalLbl')}: ${money(o.total)}`, 'order-' + o.id, { id: o.id });

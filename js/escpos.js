@@ -41,6 +41,7 @@ async function receiptCanvas(order, items, settings) {
   const where = order.order_type === 'dine_in' ? 'طاولة ' + (order.table_label || '')
     : order.order_type === 'car' ? 'سيارة ' + (order.car_plate || '') + (order.car_color ? ' — ' + order.car_color : '') : 'سفري';
   center(where, 28);
+  if (order.order_type === 'car' && carEn(order) !== carAr(order)) { font(26, 700); x.direction = 'ltr'; x.textAlign = 'center'; y += 26 * 1.25; x.fillText('Car: ' + carEn(order), RECEIPT_W / 2, y); y += 5; }
   center(fmtDateTime(order.created_at), 22, 500);
   line();
   items.forEach(i => row(`${i.qty} × ${i.item_name || i.name}`, Number(i.line_total).toFixed(3), 26, 700, i.notes || ''));
@@ -62,10 +63,11 @@ async function receiptCanvas(order, items, settings) {
 }
 
 // صورة → أوامر ESC/POS (صورة نقطية GS v 0 على دفعات، ثم تغذية وقصّ)
-function canvasToEscPos(cv) {
+function canvasToEscPos(cv, drawer = false) {
   const { width: w, height: h } = cv, bpr = Math.ceil(w / 8);
   const px = cv.getContext('2d').getImageData(0, 0, w, h).data;
   const out = [0x1B, 0x40];                               // تهيئة الطابعة
+  if (drawer) out.push(...DRAWER_KICK);                   // فتح الدرج أول الفاتورة
   const BAND = 240;
   for (let y0 = 0; y0 < h; y0 += BAND) {
     const bh = Math.min(BAND, h - y0);
@@ -94,11 +96,14 @@ function sendToRawBT(bytes) {
   location.href = 'intent:base64,' + bytesToB64(bytes) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
 }
 
-async function printReceiptDirect(order, items, settings) {
-  sendToRawBT(canvasToEscPos(await receiptCanvas(order, items, settings)));
+async function printReceiptDirect(order, items, settings, opts = {}) {
+  sendToRawBT(canvasToEscPos(await receiptCanvas(order, items, settings), !!opts.drawer));
 }
 
-// فتح درج النقود الموصول بمنفذ الدرج في الطابعة (ESC p: الدبوس 2 ثم الدبوس 5 احتياطاً)
+// نبضة فتح الدرج: ESC p بنبضة أطول (120مل‌ث) على الدبوس 2 ثم 5، ثم الأمر الفوري DLE DC4 احتياطاً
+// (بعض الأدراج لا تفتح بالنبضة القصيرة 50مل‌ث، وبعض الطابعات تستجيب للأمر الفوري فقط)
+const DRAWER_KICK = [0x1B, 0x70, 0x00, 0x3C, 0xFF, 0x1B, 0x70, 0x01, 0x3C, 0xFF, 0x10, 0x14, 0x01, 0x00, 0x02, 0x10, 0x14, 0x01, 0x01, 0x02];
 function openCashDrawer() {
-  sendToRawBT(new Uint8Array([0x1B, 0x40, 0x1B, 0x70, 0x00, 0x19, 0xFA, 0x1B, 0x70, 0x01, 0x19, 0xFA]));
+  // سطر فارغ في آخر الأمر حتى لا يتجاهل RawBT مهمة بلا محتوى
+  sendToRawBT(new Uint8Array([0x1B, 0x40, ...DRAWER_KICK, 0x0A]));
 }

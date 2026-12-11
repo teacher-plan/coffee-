@@ -3,6 +3,8 @@
 // فيرنّ جهاز الكاشير مرة بعد مرة حتى يضغط «استلام الطلب».
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
+// @ts-ignore: ملف JavaScript عادي
+import { carEn } from "./car-en.js";
 
 const HOOK = Deno.env.get("PUSH_HOOK_SECRET")!;
 webpush.setVapidDetails("mailto:noreply@graos.invalid", Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
@@ -22,7 +24,7 @@ Deno.serve(async (req) => {
 
   const o = orders[0];
   const where = o.order_type === "car"
-    ? `🚗 ${o.car_plate ?? ""}${o.car_color ? " — " + o.car_color : ""}`
+    ? `🚗 ${o.car_plate ?? ""}${o.car_color ? " — " + o.car_color : ""}\n🚗 ${carEn(o)}`
     : `🪑 طاولة ${o.table_label ?? ""}`;
   const items = (o.order_items ?? []).map((i: any) => `${i.qty}× ${i.item_name}`).join("، ");
   const payload = JSON.stringify({
