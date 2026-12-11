@@ -115,6 +115,7 @@ async function init() {
       el.style.color = st === 'SUBSCRIBED' ? 'var(--ok)' : 'var(--warn)';
     });
   updateAlertBtn();
+  skipShiftGate();
   subscribePush();
   setInterval(alarmTick, 1000);
   setInterval(reload, 30000);       // احتياط في حال انقطع الاتصال اللحظي
@@ -412,6 +413,19 @@ function alarmTick(now = false) {
   if (!n && navigator.vibrate) navigator.vibrate(0);
   if (!n && alarmTick.had) clearPushNotes();
   alarmTick.had = n > 0;
+}
+// إذا كانت التنبيهات مفعّلة ومسجّلة على هذا الجهاز: لا داعي لشاشة «ابدأ العمل» بعد كل تحديث.
+// الإشعارات ترنّ وحدها، وصوت الصفحة يُفعَّل بصمت مع أول لمسة في أي مكان.
+function skipShiftGate() {
+  const ready = 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('pushOk');
+  if (!ready) return;
+  document.getElementById('startShift')?.classList.add('hidden');
+  const unlock = async () => {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    await audioCtx.resume().catch(() => {});
+    keepAwake(); updateAlertBtn();
+  };
+  addEventListener('pointerdown', unlock, { once: true });
 }
 function startShift() {
   document.getElementById('startShift').classList.add('hidden');
