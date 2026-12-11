@@ -324,8 +324,11 @@ async function subscribePush() {
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     const j = sub.toJSON();
     const { data: { session } } = await sb.auth.getSession();
-    await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: session.user.id, kind: 'orders' });
-  } catch (e) { console.warn('push', e); }
+    const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: session.user.id, kind: 'orders' }, { onConflict: 'endpoint,kind' });
+    if (error) throw error;
+    localStorage.setItem('pushOk', j.endpoint);
+  } catch (e) { console.warn('push', e); localStorage.removeItem('pushOk'); }
+  updateAlertBtn();
 }
 // عند استلام كل الطلبات: إزالة إشعارات الطلبات الجديدة من شاشة الجهاز
 async function clearPushNotes() {
@@ -336,9 +339,10 @@ function updateAlertBtn() {
   const b = document.getElementById('soundBtn'); if (!b) return;
   const notif = 'Notification' in window && Notification.permission === 'granted';
   const sound = audioCtx && audioCtx.state === 'running';
-  b.textContent = notif ? t('tapSound') : t('enableAlerts');
+  const push = !('PushManager' in window) || !!localStorage.getItem('pushOk');   // الرنين خارج التطبيق مسجّل
+  b.textContent = notif && push ? t('tapSound') : t('enableAlerts');
   b.classList.toggle('primary', true);
-  b.classList.toggle('hidden', !!(sound && notif));   // كل شيء مفعّل: لا داعي للزر
+  b.classList.toggle('hidden', !!(sound && notif && push));   // كل شيء مفعّل: لا داعي للزر
 }
 // منع إطفاء الشاشة أثناء العمل (إن كان الجهاز يدعم ذلك)
 async function keepAwake() {

@@ -251,8 +251,8 @@ async function dailyState() {
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return 'off';
-  const { data } = await sb.from('push_subscriptions').select('kind').eq('endpoint', sub.endpoint).maybeSingle();
-  return data?.kind === 'daily' ? 'on' : 'off';
+  const { data } = await sb.from('push_subscriptions').select('kind').eq('endpoint', sub.endpoint).eq('kind', 'daily').maybeSingle();
+  return data ? 'on' : 'off';
 }
 async function renderDaily() {
   const card = document.getElementById('dailyCard'); if (!card) return;
@@ -276,7 +276,7 @@ async function dailyOn() {
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKey() });
     const j = sub.toJSON();
-    const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: me.user_id, kind: 'daily' });
+    const { error } = await sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: me.user_id, kind: 'daily' }, { onConflict: 'endpoint,kind' });
     if (error) throw error;
     toast('تم التفعيل ✅ سيصلك ملخص اليوم كل ليلة', 'success');
   } catch (e) { toast(errMsg(e), 'error'); }
@@ -285,7 +285,8 @@ async function dailyOn() {
 async function dailyOff() {
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
-  if (sub) { await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe().catch(() => {}); }
+  // حذف اشتراك الملخص فقط، مع إبقاء رنين الطلبات إن كان الكاشير مفعّلاً على نفس الجهاز
+  if (sub) await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint).eq('kind', 'daily');
   toast('تم إيقاف الملخص اليومي', 'success'); renderDaily();
 }
 async function testDaily() {
