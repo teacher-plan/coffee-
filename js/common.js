@@ -63,7 +63,7 @@ function printReceipt(order, items, settings) {
   const where = order.order_type === 'dine_in' ? 'طاولة ' + esc(order.table_label)
     : order.order_type === 'car' ? 'سيارة ' + esc(order.car_plate) + (order.car_color ? ' — ' + esc(order.car_color) : '') : 'سفري';
   w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>إيصال ${order.order_no}</title>
-  <style>body{font-family:Tahoma,sans-serif;width:72mm;margin:0 auto;font-size:12px}h2,p{margin:4px 0;text-align:center}
+  <style>@page{margin:0}body{font-family:Tahoma,sans-serif;width:72mm;margin:0 auto;padding:3mm 0;font-size:12px}h2,p{margin:4px 0;text-align:center}
   table{width:100%;border-collapse:collapse}td{padding:3px 0}td.l{text-align:left;direction:ltr}hr{border:0;border-top:1px dashed #000}
   .big{font-size:22px;font-weight:bold}</style></head><body>
   <p><img src="${new URL('assets/img/logo.png', location.href).href}" style="height:70px;filter:grayscale(1)"></p><h2>${esc(settings.cafe_name || '')}</h2>${settings.phone ? `<p>${esc(settings.phone)}</p>` : ''}${settings.instagram ? `<p>@${esc(settings.instagram)}</p>` : ''}
