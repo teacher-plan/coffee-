@@ -521,13 +521,13 @@ async function updateStaff(uid, patch) {
 // ======================= رابط الكاشير =======================
 // الكاشير يدخل برابط فيه مفتاح سري بدل اسم مستخدم وكلمة مرور؛ إنشاء رابط جديد يغيّر المفتاح
 async function makeCashierLink() {
-  if (!confirm('إنشاء رابط كاشير جديد؟\nالرابط القديم لن يفتح على أجهزة جديدة، والجهاز المفتوح حالياً يبقى يعمل.')) return;
+  if (!confirm('إنشاء رابط كاشير جديد؟\nالرابط القديم يتوقف، وتخرج كل الأجهزة التي فتحته، فافتح الرابط الجديد على جهاز الكاشير.')) return;
   const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint32Array(28));
   const key = Array.from(r, x => a[x % a.length]).join('');
   let { data: st } = await sb.from('staff').select('user_id,username').eq('role', 'cashier').eq('active', true)
     .order('created_at').limit(1).maybeSingle();
   if (st) {
-    const { error } = await sb.rpc('admin_set_staff_password', { p_user_id: st.user_id, p_password: key });
+    const { error } = await sb.rpc('admin_rotate_cashier_key', { p_user_id: st.user_id, p_password: key });
     if (error) return toast(errMsg(error), 'error');
   } else {
     const { error } = await sb.rpc('admin_create_staff', { p_username: 'cashier', p_password: key, p_full_name: 'الكاشير', p_role: 'cashier' });

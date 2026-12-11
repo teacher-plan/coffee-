@@ -29,7 +29,11 @@ Deno.serve(async (req) => {
     url: "cashier.html",
   });
 
-  const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth");
+  // أجهزة الموظفين المفعّلين فقط (كاشير أو مدير)
+  const { data: staff } = await db.from("staff").select("user_id").eq("active", true).in("role", ["admin", "cashier"]);
+  const ids = (staff ?? []).map((r) => r.user_id);
+  if (!ids.length) return Response.json({ sent: 0 });
+  const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").in("user_id", ids);
   let sent = 0;
   await Promise.all((subs ?? []).map(async (s) => {
     try {
