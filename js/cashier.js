@@ -5,7 +5,7 @@ let lang = localStorage.getItem('cashierLang') || 'ar', enNames = {};
 // ---------- اللغة ----------
 const T = {
   ar: {
-    install: '📲 تثبيت التطبيق', newOrder: '＋ طلب جديد', stock: '📦 توفر الأصناف', admin: 'لوحة الإدارة', logout: 'خروج', pwd: '🔑 كلمة المرور',
+    install: '📲 تثبيت التطبيق', newOrder: '＋ طلب جديد', stock: '📦 توفر الأصناف', admin: 'لوحة الإدارة', logout: 'خروج', pwd: '🔑 كلمة المرور', printer: '🖨 الطابعة', printerTitle: 'إعداد الطابعة',
     fAll: 'الكل', fTables: '🪑 طاولات', fCars: '🚗 سيارات', fTakeaway: '🥡 سفري', connecting: '● جارٍ الاتصال…',
     live: '● متصل — التحديث لحظي', reconnecting: '● إعادة الاتصال…',
     colNew: '🆕 جديد', colPrep: '💵 بانتظار الدفع', colReady: '✅ جاهز للتسليم', payHint: 'اختر طريقة الدفع لإنهاء الطلب', finish: '✓ إنهاء الطلب', till: 'صندوق اليوم', doneToday: 'طلبات اليوم المنتهية',
@@ -28,7 +28,7 @@ const T = {
     status: STATUS_LABELS, pay: PAY_LABELS, roles: ROLE_LABELS,
   },
   en: {
-    install: '📲 Install app', newOrder: '＋ New order', stock: '📦 Item stock', admin: 'Admin panel', logout: 'Log out', pwd: '🔑 Password',
+    install: '📲 Install app', newOrder: '＋ New order', stock: '📦 Item stock', admin: 'Admin panel', logout: 'Log out', pwd: '🔑 Password', printer: '🖨 Printer', printerTitle: 'Printer setup',
     fAll: 'All', fTables: '🪑 Tables', fCars: '🚗 Cars', fTakeaway: '🥡 Takeaway', connecting: '● Connecting…',
     live: '● Connected — live updates', reconnecting: '● Reconnecting…',
     colNew: '🆕 New', colPrep: '💵 Awaiting payment', colReady: '✅ Ready to serve', payHint: 'Choose the payment method to complete the order', finish: '✓ Complete order', till: "Today's till", doneToday: "Today's completed orders",
@@ -230,9 +230,36 @@ function cancelOrder(id) {
   update(id, { status: 'cancelled', cancel_reason: reason || null });
 }
 
+// الطباعة: مباشرة عبر RawBT (الافتراضي على أندرويد) أو نافذة الطباعة العادية
+const isAndroid = /Android/i.test(navigator.userAgent);
+const printMode = () => localStorage.getItem('printMode') || (isAndroid ? 'direct' : 'dialog');
 function printOrder(id) {
-  const o = orders.find(x => x.id === id);
-  printReceipt(o, [...o.order_items].sort((a, b) => a.id - b.id), settings);
+  const o = orders.find(x => x.id === id), items = [...o.order_items].sort((a, b) => a.id - b.id);
+  if (printMode() === 'direct') printReceiptDirect(o, items, settings).catch(e => toast(errMsg(e), 'error'));
+  else printReceipt(o, items, settings);
+}
+function openPrinter() {
+  const m = printMode(), en = lang === 'en';
+  document.getElementById('printerBody').innerHTML = `
+    <label class="pmode"><input type="radio" name="pm" value="direct" ${m === 'direct' ? 'checked' : ''} onchange="setPrintMode(this.value)">
+      <span><b>${en ? 'Direct print — one tap (RawBT)' : 'طباعة مباشرة بضغطة واحدة (RawBT)'}</b>
+      <small>${en ? 'For the Android tablet with the receipt printer. The receipt prints straight away, no print window.' : 'لتابلت أندرويد مع طابعة الفواتير. تخرج الفاتورة فوراً بدون نافذة الطباعة.'}</small></span></label>
+    <label class="pmode"><input type="radio" name="pm" value="dialog" ${m === 'dialog' ? 'checked' : ''} onchange="setPrintMode(this.value)">
+      <span><b>${en ? 'Normal print window' : 'نافذة الطباعة العادية'}</b>
+      <small>${en ? 'For a computer, or any device with a regular printer.' : 'للكمبيوتر أو أي جهاز بطابعة عادية.'}</small></span></label>
+    <button class="btn primary block" style="margin-top:10px" onclick="testPrint()">${en ? '🧾 Test print' : '🧾 طباعة تجريبية'}</button>
+    <p class="small muted" style="margin-top:12px">${en
+      ? 'First time: install RawBT from Google Play, choose Network, enter the printer IP with port 9100 and 80mm paper.'
+      : 'أول مرة: ثبّت تطبيق RawBT من Google Play، واختر Network، واكتب عنوان IP الطابعة والمنفذ 9100، وعرض الورق 80mm.'}</p>`;
+  document.getElementById('printerModal').classList.remove('hidden');
+}
+function setPrintMode(v) { localStorage.setItem('printMode', v); toast(v === 'direct' ? (lang === 'en' ? 'Direct print on' : 'تم تفعيل الطباعة المباشرة') : (lang === 'en' ? 'Print window on' : 'تم اختيار نافذة الطباعة'), 'success'); }
+function testPrint() {
+  const now = new Date().toISOString();
+  const o = { order_no: 0, order_type: 'dine_in', table_label: '—', created_at: now, subtotal: 1.5, vat_amount: 0, total: 1.5, payment_status: 'paid', payment_method: 'cash', notes: lang === 'en' ? 'Test print' : 'طباعة تجريبية' };
+  const items = [{ qty: 1, item_name: lang === 'en' ? 'Test item' : 'صنف تجريبي', line_total: 1.5 }];
+  if (printMode() === 'direct') printReceiptDirect(o, items, settings).catch(e => toast(errMsg(e), 'error'));
+  else printReceipt(o, items, settings);
 }
 
 async function doneService(id) {

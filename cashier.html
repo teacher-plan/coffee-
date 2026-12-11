@@ -58,6 +58,10 @@
   .btn.accept-btn:hover{background:#8f1e17}
   .no-access{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:6px}
   .no-access img{height:110px}
+  .pmode{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin:8px 0;cursor:pointer;font-weight:600}
+  .pmode input{width:22px;height:22px;min-height:0;flex:none;margin-top:3px;accent-color:var(--brand)}
+  .pmode:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+  .pmode b{display:block} .pmode small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -72,6 +76,7 @@
   <button class="btn sm" id="soundBtn" onclick="enableSound()">🔔 تفعيل التنبيهات</button>
   <a class="btn sm" href="menu.html" target="_blank" data-i18n="newOrder">＋ طلب جديد</a>
   <button class="btn sm" onclick="openStock()" data-i18n="stock">📦 توفر الأصناف</button>
+  <button class="btn sm" onclick="openPrinter()" data-i18n="printer">🖨 الطابعة</button>
   </div>
 </div></header>
 <div class="coaster no-print"></div>
@@ -116,9 +121,16 @@
     <div id="stockList"></div></div>
 </div>
 
+<div class="modal-bg hidden" id="printerModal" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal"><div class="row"><h2 data-i18n="printerTitle">إعداد الطابعة</h2><span class="spacer"></span>
+    <button class="btn sm" onclick="document.getElementById('printerModal').classList.add('hidden')">✕</button></div>
+    <div id="printerBody"></div></div>
+</div>
+
 <script src="js/vendor/supabase.js"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/common.js"></script>
+<script src="js/escpos.js"></script>
 <script src="js/cashier.js"></script>
 </body>
 </html>

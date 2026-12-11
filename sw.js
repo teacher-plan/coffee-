@@ -1,9 +1,9 @@
 // عامل الخدمة لتطبيق غراوس: تحميل أسرع، يعمل عند ضعف الشبكة، وإشعارات الكاشير
-const VERSION = 'graos-v18';
+const VERSION = 'graos-v19';
 const SHELL = [
   './', 'index.html', 'menu.html', 'login.html', 'cashier.html', 'admin.html',
   'css/style.css', 'js/common.js', 'js/menu.js', 'js/cashier.js', 'js/admin.js', 'js/supabase-config.js',
-  'js/vendor/supabase.js', 'js/vendor/qrcode.js',
+  'js/vendor/supabase.js', 'js/vendor/qrcode.js', 'js/escpos.js',
   'manifest.json', 'manifest-staff.json', 'manifest-cashier.json',
   'assets/img/logo.png', 'assets/img/logo-light.png', 'assets/img/mark.png', 'assets/img/favicon.png',
   'assets/img/beans.svg', 'assets/img/coaster.svg',
