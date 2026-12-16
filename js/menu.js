@@ -5,13 +5,25 @@ const savedMode = JSON.parse(sessionStorage.getItem('orderMode') || 'null');
 const fromLink = !!(params.get('table') || params.get('type'));
 const state = {
   settings: {}, categories: [], items: [],
-  cart: JSON.parse(sessionStorage.getItem('cart') || '{}'), // { itemId: {qty, notes} }
+  cart: JSON.parse(sessionStorage.getItem('cart') || '{}'), // { 'itemId' أو 'itemId:size': {qty, notes} }
   type: params.get('table') ? 'dine_in' : (params.get('type') || savedMode?.type || ''),
   table: params.get('table') || (!params.get('type') && savedMode?.table) || '',
 };
 
 function saveCart() { sessionStorage.setItem('cart', JSON.stringify(state.cart)); }
 function itemById(id) { return state.items.find(i => i.id == id); }
+// الأحجام: مفتاح السلة «رقم الصنف» أو «رقم الصنف:رقم الحجم»
+const hasSizes = it => Array.isArray(it?.sizes) && it.sizes.length > 0;
+const keyOf = (id, s) => s == null ? String(id) : id + ':' + s;
+const keyItem = k => itemById(String(k).split(':')[0]);
+const keySize = k => { const p = String(k).split(':'); return p.length > 1 ? +p[1] : null; };
+function linePrice(k) { const it = keyItem(k), s = keySize(k); return s != null && hasSizes(it) ? Number(it.sizes[s].price) : Number(it.price); }
+function lineName(k) { const it = keyItem(k), s = keySize(k); return it.name + (s != null && hasSizes(it) ? ' - ' + it.sizes[s].name : ''); }
+function itemQty(id) { return Object.entries(state.cart).filter(([k]) => keyItem(k)?.id == id).reduce((a, [, l]) => a + l.qty, 0); }
+function priceHTML(i) {
+  if (!hasSizes(i)) return `<span class="num">${omr(i.price)}</span>`;
+  return i.sizes.map(z => `<span class="sz">${esc(z.name)} <span class="num">${Number(z.price).toFixed(3)}</span></span>`).join(' · ') + ' <span class="small">ر.ع.</span>';
+}
 
 async function init() {
   const [s, c, i] = await Promise.all([
@@ -22,7 +34,10 @@ async function init() {
   if (c.error || i.error) { document.getElementById('menuBox').innerHTML = '<div class="empty">تعذّر تحميل المنيو، تحقق من الاتصال</div>'; return; }
   state.settings = s; state.categories = c.data; state.items = i.data;
   // إزالة أصناف لم تعد موجودة من السلة
-  for (const id of Object.keys(state.cart)) if (!itemById(id) || !itemById(id).available) delete state.cart[id];
+  for (const k of Object.keys(state.cart)) {
+    const it = keyItem(k), s = keySize(k);
+    if (!it || !it.available || hasSizes(it) !== (s != null) || (s != null && !it.sizes[s])) delete state.cart[k];
+  }
   document.title = s.cafe_name + ' — المنيو';
   document.getElementById('cafeName').textContent = s.cafe_name;
   renderInfo(s); renderGreeting(); renderOpenState(s);
@@ -106,12 +121,9 @@ function renderFeatured() {
   const list = state.items.filter(i => i.image_url && i.available);
   document.getElementById('featBox').classList.toggle('hidden', !list.length);
   document.getElementById('featured').innerHTML = list.map(i => {
-    const q = state.cart[i.id]?.qty || 0;
-    const ctl = !state.settings.accepting_orders ? '' : q
-      ? `<div class="qty"><button onclick="changeQty(${i.id},-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty(${i.id},1)" aria-label="زيادة">+</button></div>`
-      : `<div class="qty"><button class="add" onclick="changeQty(${i.id},1)" aria-label="إضافة">+</button></div>`;
+    const ctl = !state.settings.accepting_orders ? '' : qtyCtl(i);
     return `<div class="fcard"><img src="${esc(i.image_url)}" alt="${esc(i.name)}" loading="lazy" onclick="openItem(${i.id})">${ctl}
-      <div class="b" onclick="openItem(${i.id})"><div class="n">${esc(i.name)}</div><div class="p num">${omr(i.price)}</div></div></div>`;
+      <div class="b" onclick="openItem(${i.id})"><div class="n">${esc(i.name)}</div><div class="p">${priceHTML(i)}</div></div></div>`;
   }).join('');
 }
 
@@ -210,26 +222,30 @@ function setupScrollSpy() {
 let sheet = null;
 function openItem(id) {
   const it = itemById(id); if (!it || !it.available || !state.settings.accepting_orders) return;
-  const inCart = state.cart[id];
-  sheet = { id, qty: inCart?.qty || 1, notes: inCart?.notes || '', editing: !!inCart };
+  const inCart = hasSizes(it) ? null : state.cart[id];
+  sheet = { id, size: hasSizes(it) ? 0 : null, qty: inCart?.qty || 1, notes: inCart?.notes || '', editing: !!inCart };
   renderSheet(); document.getElementById('itemModal').classList.remove('hidden');
 }
 function closeItem() { document.getElementById('itemModal').classList.add('hidden'); }
 function renderSheet() {
-  const it = itemById(sheet.id);
+  const it = itemById(sheet.id), unit = linePrice(keyOf(sheet.id, sheet.size));
   document.getElementById('itemSheet').innerHTML = `
     ${it.image_url ? `<img class="sheet-img" src="${esc(it.image_url)}" alt="">` : '<img class="sheet-img mark" src="assets/img/mark.png" alt="">'}
     <h2>${esc(it.name)}</h2>${it.description ? `<p class="muted" style="margin:4px 0">${esc(it.description)}</p>` : ''}
-    <div class="price num" style="font-weight:800;color:var(--brand-2);font-size:1.1rem">${omr(it.price)}</div>
+    ${hasSizes(it) ? `<div class="size-pick" role="radiogroup" aria-label="الحجم">${it.sizes.map((z, k) => `<button type="button" role="radio" aria-checked="${k === sheet.size}" class="${k === sheet.size ? 'active' : ''}" onclick="sheetSize(${k})"><b>${esc(z.name)}</b><span class="num">${omr(z.price)}</span></button>`).join('')}</div>`
+      : `<div class="price num" style="font-weight:800;color:var(--brand-2);font-size:1.1rem">${omr(it.price)}</div>`}
     <div class="qty"><button onclick="sheetQty(-1)" aria-label="إنقاص">−</button><span>${sheet.qty}</span><button class="add" onclick="sheetQty(1)" aria-label="زيادة">+</button></div>
     <input id="sheetNote" maxlength="150" placeholder="ملاحظة (مثال: سكر خفيف، بدون ثلج)" value="${esc(sheet.notes)}" oninput="sheet.notes=this.value">
     <button class="btn primary block" style="margin-top:14px;min-height:54px;border-radius:999px;font-size:1.05rem" onclick="sheetAdd()">
-      ${sheet.editing ? 'تحديث السلة' : 'أضف إلى السلة'} · <span class="num">${omr(it.price * sheet.qty)}</span></button>
+      ${sheet.editing ? 'تحديث السلة' : 'أضف إلى السلة'} · <span class="num">${omr(unit * sheet.qty)}</span></button>
     ${sheet.editing ? '<button class="btn block danger" style="margin-top:8px" onclick="sheetRemove()">إزالة من السلة</button>' : ''}`;
 }
+function sheetSize(k) { sheet.size = k; renderSheet(); }
 function sheetQty(d) { sheet.qty = Math.max(1, Math.min(50, sheet.qty + d)); renderSheet(); }
 function sheetAdd() {
-  state.cart[sheet.id] = { qty: sheet.qty, notes: sheet.notes.trim() };
+  const k = keyOf(sheet.id, sheet.size), cur = state.cart[k];
+  // صنف بأحجام: الإضافة تُجمع مع نفس الحجم الموجود في السلة
+  state.cart[k] = sheet.size != null && cur ? { qty: Math.min(50, cur.qty + sheet.qty), notes: sheet.notes.trim() || cur.notes } : { qty: sheet.qty, notes: sheet.notes.trim() };
   refreshItem(sheet.id, true); closeItem();
 }
 function sheetRemove() { delete state.cart[sheet.id]; refreshItem(sheet.id, false); closeItem(); }
@@ -243,15 +259,21 @@ function refreshItem(id, added) {
 }
 
 function itemHTML(i) {
-  const q = state.cart[i.id]?.qty || 0;
   const img = i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">` : '<img class="mark" src="assets/img/mark.png" alt="">';
   const ctl = !i.available ? '<span class="badge cancelled">نفد</span>'
     : !state.settings.accepting_orders ? ''
-    : q ? `<div class="qty"><button onclick="changeQty(${i.id},-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty(${i.id},1)" aria-label="زيادة">+</button></div>`
-        : `<div class="qty"><button class="add" onclick="changeQty(${i.id},1)" aria-label="إضافة">+</button></div>`;
+    : qtyCtl(i);
   return `<div class="item ${i.available ? '' : 'off'}" id="item-${i.id}"><div class="thumb" onclick="openItem(${i.id})">${img}</div>
     <div class="info" onclick="openItem(${i.id})"><div class="name">${esc(i.name)}</div>${i.description ? `<div class="desc">${esc(i.description)}</div>` : ''}
-    <div class="price num">${omr(i.price)}</div></div>${ctl}</div>`;
+    <div class="price">${priceHTML(i)}</div></div>${ctl}</div>`;
+}
+
+// زر الكمية: صنف بأحجام يفتح بطاقة اختيار الحجم، وصنف عادي يُضاف مباشرة
+function qtyCtl(i) {
+  const q = itemQty(i.id);
+  if (hasSizes(i)) return `<div class="qty">${q ? `<span>${q}</span>` : ''}<button class="add" onclick="openItem(${i.id})" aria-label="اختر الحجم">+</button></div>`;
+  return q ? `<div class="qty"><button onclick="changeQty('${i.id}',-1)" aria-label="إنقاص">−</button><span>${q}</span><button class="add" onclick="changeQty('${i.id}',1)" aria-label="زيادة">+</button></div>`
+    : `<div class="qty"><button class="add" onclick="changeQty('${i.id}',1)" aria-label="إضافة">+</button></div>`;
 }
 
 function jumpTo(id, btn) {
@@ -261,17 +283,18 @@ function jumpTo(id, btn) {
   window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - document.querySelector(".cats").offsetHeight - 8, behavior: 'smooth' });
 }
 
-function changeQty(id, d) {
-  const cur = state.cart[id] || { qty: 0, notes: '' };
+function changeQty(k, d) {
+  k = String(k);
+  const cur = state.cart[k] || { qty: 0, notes: '' };
   cur.qty = Math.min(50, cur.qty + d);
-  if (cur.qty <= 0) delete state.cart[id]; else state.cart[id] = cur;
-  refreshItem(id, d > 0);
+  if (cur.qty <= 0) delete state.cart[k]; else state.cart[k] = cur;
+  refreshItem(keyItem(k).id, d > 0);
   if (!document.getElementById('cartModal').classList.contains('hidden')) renderCart();
 }
 
 function cartSum() {
   let count = 0, sub = 0;
-  for (const [id, l] of Object.entries(state.cart)) { const it = itemById(id); if (!it) continue; count += l.qty; sub += it.price * l.qty; }
+  for (const [k, l] of Object.entries(state.cart)) { if (!keyItem(k)) continue; count += l.qty; sub += linePrice(k) * l.qty; }
   const vat = Math.round(sub * (state.settings.vat_percent || 0) * 10) / 1000; // تقريب لأقرب بيسة
   return { count, sub, vat, total: sub + vat };
 }
@@ -287,11 +310,10 @@ function openCart() { setupCustomerFields(); renderCart(); document.getElementBy
 function closeCart() { document.getElementById('cartModal').classList.add('hidden'); }
 
 function renderCart() {
-  const lines = Object.entries(state.cart).map(([id, l]) => {
-    const it = itemById(id);
-    return `<div class="cart-line"><div style="flex:1"><b>${esc(it.name)}</b><div class="muted small num">${omr(it.price * l.qty)}</div>
-      <input placeholder="ملاحظة على الصنف (اختياري)" maxlength="150" value="${esc(l.notes)}" oninput="setNote(${id}, this.value)"></div>
-      <div class="qty"><button onclick="changeQty(${id},-1)">−</button><span>${l.qty}</span><button class="add" onclick="changeQty(${id},1)">+</button></div></div>`;
+  const lines = Object.entries(state.cart).map(([k, l]) => {
+    return `<div class="cart-line"><div style="flex:1"><b>${esc(lineName(k))}</b><div class="muted small num">${omr(linePrice(k) * l.qty)}</div>
+      <input placeholder="ملاحظة على الصنف (اختياري)" maxlength="150" value="${esc(l.notes)}" oninput="setNote('${k}', this.value)"></div>
+      <div class="qty"><button onclick="changeQty('${k}',-1)">−</button><span>${l.qty}</span><button class="add" onclick="changeQty('${k}',1)">+</button></div></div>`;
   }).join('');
   document.getElementById('cartLines').innerHTML = lines || '<div class="empty">السلة فارغة</div>';
   const { sub, vat, total } = cartSum();
@@ -365,7 +387,7 @@ function setupCustomerFields() {
 
 async function sendOrder() {
   const btn = document.getElementById('sendBtn');
-  const items = Object.entries(state.cart).map(([id, l]) => ({ item_id: Number(id), qty: l.qty, notes: l.notes || null }));
+  const items = Object.entries(state.cart).map(([k, l]) => ({ item_id: keyItem(k).id, size: keySize(k), qty: l.qty, notes: l.notes || null }));
   if (!items.length) return toast('السلة فارغة', 'error');
   const ph = checkPhone(true);
   if (!ph.ok) { document.getElementById('cPhone').focus(); return toast(document.getElementById('phoneErr').textContent, 'error'); }

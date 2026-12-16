@@ -56,7 +56,7 @@ async function receiptCanvas(order, items, settings) {
   line();
   // الأصناف بالإنجليزي، وتحتها الاسم العربي صغيراً
   items.forEach(i => {
-    const nEn = en(i.item_id), nAr = i.item_name || i.name;
+    const nEn = en(i.item_id) && en(i.item_id) + (i.size_en ? ' - ' + i.size_en : ''), nAr = i.item_name || i.name;
     font(26, 800); x.direction = 'ltr'; x.textAlign = 'left'; y += 26 * 1.3;
     x.fillText(`${i.qty} × ${nEn || nAr}`, P, y);
     x.textAlign = 'right'; x.fillText(Number(i.line_total).toFixed(3), R, y);

@@ -486,8 +486,9 @@ function itemRow(i) {
     <button class="mi-photo" onclick="pickPhoto(${i.id})" aria-label="صورة ${esc(i.name)}">${i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">` : '📷'}<span class="cam">📷</span></button>
     <div class="mi-info">
       <div class="mi-name">${esc(i.name)} ${i.active ? '' : '<span class="badge cancelled">مخفي من المنيو</span>'}</div>
-      <input class="price-in num" inputmode="decimal" value="${Number(i.price).toFixed(3)}" aria-label="سعر ${esc(i.name)}"
-        onfocus="this.select()" onkeydown="if(event.key==='Enter')this.blur()" onchange="quickPrice(${i.id}, this)"> <span class="small">ر.ع.</span>
+      ${hasSizes(i) ? `<button class="sizes-in" onclick="editItem(${i.id})" aria-label="أسعار أحجام ${esc(i.name)}">${i.sizes.map(z => `${esc(z.name)} <b class="num">${Number(z.price).toFixed(3)}</b>`).join(' · ')}</button>`
+      : `<input class="price-in num" inputmode="decimal" value="${Number(i.price).toFixed(3)}" aria-label="سعر ${esc(i.name)}"
+        onfocus="this.select()" onkeydown="if(event.key==='Enter')this.blur()" onchange="quickPrice(${i.id}, this)"> <span class="small">ر.ع.</span>`}
     </div>
     <div class="mi-side">
       <label class="switch" title="متوفر / نفد"><input type="checkbox" ${i.available ? 'checked' : ''} onchange="quickAvail(${i.id}, this.checked)"><span></span></label>
@@ -576,7 +577,12 @@ function editItem(id) {
     <div class="row"><div style="flex:1;min-width:160px"><label>الاسم</label><input id="iName" value="${esc(i.name)}"></div>
       <div style="flex:1;min-width:160px"><label>الاسم بالإنجليزية (لشاشة الكاشير)</label><input id="iNameEn" dir="ltr" value="${esc(i.name_en || '')}" placeholder="e.g. Iced Latte"></div></div>
     <label>القسم</label><select id="iCat"><option value="">بدون قسم</option>${cats.map(c => `<option value="${c.id}" ${c.id === i.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
-    <div class="row"><div style="flex:1"><label>السعر (ر.ع.)</label><input id="iPrice" type="number" step="0.001" min="0" value="${i.price}" dir="ltr" placeholder="1.500"></div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="iHasSizes" ${hasSizes(i) ? 'checked' : ''} onchange="toggleSizes(this.checked)"> له أحجام (مثل صغير / كبير) ولكل حجم سعر</label>
+    <div id="iSizesBox" class="${hasSizes(i) ? '' : 'hidden'}" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:6px">
+      <div id="iSizes"></div>
+      <button type="button" class="btn sm" onclick="addSizeRow()">＋ حجم آخر</button>
+    </div>
+    <div class="row"><div style="flex:1" id="iPriceWrap" class="${hasSizes(i) ? 'hidden' : ''}"><label>السعر (ر.ع.)</label><input id="iPrice" type="number" step="0.001" min="0" value="${i.price}" dir="ltr" placeholder="1.500"></div>
       <div style="flex:1"><label>الترتيب</label><input id="iSort" type="number" value="${i.sort_order}"></div></div>
     <label>الوصف</label><input id="iDesc" value="${esc(i.description || '')}">
     <label>صورة الصنف</label>
@@ -596,7 +602,31 @@ function editItem(id) {
     <div class="row" style="margin-top:16px"><button class="btn primary" onclick="saveItem(${id || 0})">حفظ</button>
     <button class="btn" onclick="closeModal()">إلغاء</button><span class="spacer"></span>
     ${id ? `<button class="btn danger" onclick="deleteItem(${id})">حذف</button>` : ''}</div>`);
+  editSizes = hasSizes(i) ? i.sizes.map(z => ({ ...z })) : [{ name: 'صغير', name_en: 'Small', price: '' }, { name: 'كبير', name_en: 'Large', price: '' }];
+  renderSizeRows();
 }
+
+// ---------- أحجام الصنف ----------
+const hasSizes = i => Array.isArray(i?.sizes) && i.sizes.length > 0;
+let editSizes = [];
+function toggleSizes(on) {
+  document.getElementById('iSizesBox').classList.toggle('hidden', !on);
+  document.getElementById('iPriceWrap').classList.toggle('hidden', on);
+}
+function readSizeRows() {
+  document.querySelectorAll('#iSizes .size-row').forEach((r, k) => {
+    editSizes[k] = { name: r.querySelector('.zN').value.trim(), name_en: r.querySelector('.zE').value.trim(), price: r.querySelector('.zP').value.trim() };
+  });
+}
+function renderSizeRows() {
+  document.getElementById('iSizes').innerHTML = editSizes.map((z, k) => `<div class="row size-row" style="align-items:flex-end;margin-bottom:8px">
+    <div style="flex:1;min-width:90px"><label>الحجم ${k + 1}</label><input class="zN" value="${esc(z.name)}" placeholder="صغير"></div>
+    <div style="flex:1;min-width:90px"><label>بالإنجليزية</label><input class="zE" dir="ltr" value="${esc(z.name_en || '')}" placeholder="Small"></div>
+    <div style="flex:1;min-width:90px"><label>السعر (ر.ع.)</label><input class="zP" type="number" step="0.001" min="0" dir="ltr" value="${z.price}" placeholder="1.000"></div>
+    ${editSizes.length > 2 ? `<button type="button" class="btn sm danger" onclick="removeSizeRow(${k})" aria-label="حذف الحجم">✕</button>` : ''}</div>`).join('');
+}
+function addSizeRow() { readSizeRows(); if (editSizes.length >= 4) return toast('أقصى عدد 4 أحجام', 'error'); editSizes.push({ name: '', name_en: '', price: '' }); renderSizeRows(); }
+function removeSizeRow(k) { readSizeRows(); editSizes.splice(k, 1); renderSizeRows(); }
 
 // ---------- صور الأصناف (Supabase Storage) ----------
 const IMG_BUCKET = 'menu-images';
@@ -653,7 +683,17 @@ async function saveItem(id) {
     description: v('iDesc') || null, image_url: v('iImg') || null,
     available: document.getElementById('iAvail').checked, active: document.getElementById('iActive').checked };
   if (!row.name) return toast('أدخل اسم الصنف', 'error');
-  if (v('iPrice') === '' || !(row.price >= 0)) return toast('أدخل سعراً صحيحاً', 'error');
+  if (document.getElementById('iHasSizes').checked) {
+    readSizeRows();
+    const zs = editSizes.map(z => ({ name: z.name, name_en: z.name_en || null, price: Number(String(z.price).replace(',', '.')) }));
+    if (zs.length < 2) return toast('أضف حجمين على الأقل', 'error');
+    if (zs.some(z => !z.name)) return toast('اكتب اسم كل حجم', 'error');
+    if (zs.some((z, k) => editSizes[k].price === '' || !(z.price >= 0))) return toast('أدخل سعر كل حجم', 'error');
+    row.sizes = zs; row.price = Math.min(...zs.map(z => z.price));
+  } else {
+    row.sizes = null;
+    if (v('iPrice') === '' || !(row.price >= 0)) return toast('أدخل سعراً صحيحاً', 'error');
+  }
   const old = id ? items.find(x => x.id === id)?.image_url : null;
   const { error } = id ? await sb.from('menu_items').update(row).eq('id', id) : await sb.from('menu_items').insert(row);
   if (error) return toast(errMsg(error), 'error');

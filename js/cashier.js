@@ -56,7 +56,7 @@ const T = {
 const t = k => T[lang][k] ?? T.ar[k] ?? k;
 const money = n => lang === 'en' ? Number(n || 0).toFixed(3) + ' OMR' : omr(n);
 const timeOf = ts => new Date(ts).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'ar-OM', { timeZone: 'Asia/Muscat', hour: '2-digit', minute: '2-digit' });
-const itemName = i => (lang === 'en' && enNames[i.item_id]) || i.item_name;
+const itemName = i => (lang === 'en' && enNames[i.item_id] && (enNames[i.item_id] + (i.size_en ? ' - ' + i.size_en : ''))) || i.item_name;
 
 function applyLang() {
   document.documentElement.lang = lang;
