@@ -91,6 +91,14 @@ async function cashierAccess() {
   return staff || fail();
 }
 
+// إن فُقد الجزء السري من الرابط (#u=…&k=…) يستطيع الكاشير لصق الرابط كاملاً هنا
+function useLink() {
+  const v = document.getElementById('linkIn').value.trim(), i = v.indexOf('#');
+  const h = new URLSearchParams(i >= 0 ? v.slice(i + 1) : '');
+  if (!h.get('u') || !h.get('k')) { document.getElementById('linkErr').textContent = 'الرابط ناقص: يجب أن ينتهي بـ #u=…&k=…'; return; }
+  location.hash = h.toString(); location.reload();
+}
+
 async function init() {
   applyLang();
   me = await cashierAccess();
