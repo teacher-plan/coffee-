@@ -1,0 +1,40 @@
+# صور المنيو المأخوذة من الإنترنت
+كلها برخصة CC0 أو ملكية عامة (Public Domain) عبر Openverse، فاستخدامها التجاري مسموح دون إسناد.
+
+- 25.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvZmY0MjAwLWltYWdlLWt3dnlsNWtzLmpwZw.jpg
+- 24.jpg — cc0/pdm — 
+- 23.jpg — cc0 — https://live.staticflickr.com/1832/44023971972_f1bba888f8_b.jpg
+- 22.jpg — cc0 — https://live.staticflickr.com/4542/24305619008_be613f348e_b.jpg
+- 21.jpg — pdm — https://live.staticflickr.com/8661/16469731327_7a43a9acdd_b.jpg
+- 20.jpg — cc0 — https://live.staticflickr.com/3905/19265315782_d8858e4d07_b.jpg
+- 16.jpg — cc0/pdm — 
+- 15.jpg — cc0 — https://live.staticflickr.com/4470/26488792749_1e52bc5ded_b.jpg
+- 14.jpg — cc0 — https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL2ZyY2FwcHVjY2lub19iZXZlcmFnZV9pbl9tb3JuaW5nXzktaW1hZ2Uta3liZTRidmsuanBn.jpg
+- 34.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvZmY2MjE3LWltYWdlLWt3eXQ0cWkzLmpwZw.jpg
+- 32.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvZnJjb2ZmZWVfaGlnaGxpZ2h0X2xhdHRlX3N0cmF3LWltYWdlLWt5YmR6NHdoLmpwZw.jpg
+- 33.jpg — cc0 — https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTA1L3Vwd2s2MTcxNDAwMy13aWtpbWVkaWEtaW1hZ2Uta293YmF5M3ouanBn.jpg
+- 27.jpg — cc0 — https://live.staticflickr.com/7776/18205822279_4c52c54b73_b.jpg
+- 40.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvdXB3azYxNzkyMDc2LXdpa2ltZWRpYS1pbWFnZS1rb3diamUwNC5qcGc.jpg
+- 49.jpg — cc0 — https://pd.w.org/2024/02/65465bb767928dd90.18779803-1273x2048.jpg
+- 48.jpg — cc0 — https://pd.w.org/2026/06/6126a230eab55eca9.76673459-1369x2048.jpeg
+- 47.jpg — cc0 — https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL2lzMTc4NDctaW1hZ2Uta3d2d3U1YzAuanBn.jpg
+- 45.jpg — cc0 — https://live.staticflickr.com/1908/44997490262_d27d625368_b.jpg
+- 44.jpg — cc0 — https://cdn.stocksnap.io/img-thumbs/960w/UR1JSQIAUN.jpg
+- 43.jpg — pdm — https://live.staticflickr.com/8785/28963000075_feae48f9a4_b.jpg
+- 52.jpg — cc0 — https://live.staticflickr.com/938/43108065435_92f27fdf66_b.jpg
+- 46.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHgxMDgxNDg1LWltYWdlLWt3eXJlNHJ5LmpwZw.jpg
+- 56.jpg — cc0 — https://pd.w.org/2026/03/23569c7e554cf4028.18579263-1536x2048.jpeg
+- 66.jpg — cc0 — https://live.staticflickr.com/65535/55088083414_8c0aa8574c_b.jpg
+- 62.jpg — pdm — https://live.staticflickr.com/2851/33243808990_0859945c20_b.jpg
+- 61.jpg — pdm — https://live.staticflickr.com/65535/50030066238_d1fe9f24f8_b.jpg
+- 60.jpg — cc0 — https://pd.w.org/2026/05/5146a0c0807b7bbe0.98351632-1536x2048.jpeg
+- 59.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvaXMxMzE1OS1pbWFnZS1rd3lzZHY4dy5qcGc.jpg
+- 58.jpg — cc0 — https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL3B4OTM0MTM2LWltYWdlLWt3dnVyOXB4LmpwZw.jpg
+- 79.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvaXMxMDc5Mi1pbWFnZS1rd3Z3dmZ0eS5qcGc.jpg
+- 78.jpg — pdm — https://live.staticflickr.com/65535/54556977202_ab18378762_b.jpg
+- 77.jpg — cc0 — https://pd.w.org/2026/10/906ad23570de7a90.67858156-2048x1536.jpg
+- 74.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvaXMxMTI2Ni1pbWFnZS1rd3Z3dXRhcS5qcGc.jpg
+- 73.jpg — cc0 — https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHg3NjgzNDYtaW1hZ2Uta3d2djJhOTguanBn.jpg
+- 72.jpg — cc0 — https://live.staticflickr.com/65535/55004427430_624b87653c_b.jpg
+- 88.jpg — cc0 — https://live.staticflickr.com/9/12197033_6f170c9814_b.jpg
+- 95.jpg — cc0 — https://live.staticflickr.com/65535/51787829677_a1e9552620_b.jpg
