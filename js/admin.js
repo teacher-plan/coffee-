@@ -472,12 +472,13 @@ function setCatFilter(v) { catFilter = v; renderItems(); }
 function renderItems() {
   const q = (document.getElementById('itemSearch')?.value || '').trim().toLowerCase();
   document.getElementById('itemCatChips').innerHTML = [['', 'الكل'], ...cats.map(c => [String(c.id), c.name])]
-    .map(([v, l]) => `<button class="${catFilter === v ? 'active' : ''}" onclick="setCatFilter('${v}')">${esc(l)}</button>`).join('');
+    .map(([v, l]) => `<button class="${catFilter === v ? 'active' : ''}" onclick="setCatFilter('${v}')">${esc(l)}</button>`).join('')
+    + '<button class="add-cat" onclick="editCategory()">＋ قسم</button>';
   const list = items.filter(i => (!catFilter || String(i.category_id) === catFilter) &&
     (!q || i.name.toLowerCase().includes(q) || (i.name_en || '').toLowerCase().includes(q)));
   const groups = [...cats, { id: null, name: 'بدون قسم' }].map(c => [c, list.filter(i => (i.category_id ?? null) === c.id)]).filter(([, a]) => a.length);
   document.getElementById('itemTable').innerHTML = groups.map(([c, arr]) => `<h3 class="cat-h">${esc(c.name)}</h3><div class="mi-list">${arr.map(itemRow).join('')}</div>`).join('')
-    || `<div class="empty">${q ? 'لا يوجد صنف بهذا الاسم' : 'لا توجد أصناف بعد — اضغط «＋ صنف جديد»'}</div>`;
+    || `<div class="empty">${q ? 'لا يوجد صنف بهذا الاسم' : catFilter ? 'هذا القسم فارغ — اضغط «＋ صنف جديد» لإضافة أصنافه' : 'لا توجد أصناف بعد — اضغط «＋ صنف جديد»'}</div>`;
 }
 
 function itemRow(i) {
@@ -538,7 +539,7 @@ function openModal(html) { document.getElementById('modalBody').innerHTML = html
 function closeModal() { document.getElementById('modal').classList.add('hidden'); }
 
 function editCategory(id) {
-  const c = cats.find(x => x.id === id) || { name: '', sort_order: cats.length + 1, active: true };
+  const c = cats.find(x => x.id === id) || { name: '', sort_order: Math.max(0, ...cats.map(x => x.sort_order)) + 1, active: true };
   openModal(`<h2>${id ? 'تعديل قسم' : 'قسم جديد'}</h2>
     <label>الاسم</label><input id="cName" value="${esc(c.name)}">
     <label>الترتيب</label><input id="cSort" type="number" value="${c.sort_order}">
@@ -551,15 +552,21 @@ function editCategory(id) {
 async function saveCategory(id) {
   const row = { name: document.getElementById('cName').value.trim(), sort_order: +document.getElementById('cSort').value || 0, active: document.getElementById('cActive').checked };
   if (!row.name) return toast('أدخل اسم القسم', 'error');
-  const { error } = id ? await sb.from('categories').update(row).eq('id', id) : await sb.from('categories').insert(row);
+  if (cats.some(c => c.id !== id && c.name.trim() === row.name)) return toast('يوجد قسم بهذا الاسم', 'error');
+  const { data, error } = id ? await sb.from('categories').update(row).eq('id', id).select('id').single()
+    : await sb.from('categories').insert(row).select('id').single();
   if (error) return toast(errMsg(error), 'error');
-  closeModal(); toast('تم الحفظ', 'success'); loadMenu();
+  closeModal();
+  if (!id) { catFilter = String(data.id); toast(`تمت إضافة قسم «${row.name}» ✅ أضف أصنافه الآن بزر «＋ صنف جديد»`, 'success'); }
+  else toast('تم الحفظ', 'success');
+  loadMenu();
 }
 
 async function deleteCategory(id) {
-  if (!confirm('حذف القسم؟ أصنافه ستبقى في "أخرى".')) return;
+  if (!confirm('حذف القسم؟ أصنافه ستبقى في «بدون قسم».')) return;
   const { error } = await sb.from('categories').delete().eq('id', id);
   if (error) return toast(errMsg(error), 'error');
+  if (catFilter === String(id)) catFilter = '';
   closeModal(); loadMenu();
 }
 

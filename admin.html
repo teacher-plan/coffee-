@@ -120,6 +120,7 @@
   .menu-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
   .menu-tools .searchbox{flex:1 1 220px}
   @media(max-width:600px){.menu-tools .btn{flex:1 1 calc(50% - 8px)}}
+  .tabs button.add-cat{border-style:dashed;color:var(--brand)}
   .cat-h{font-family:var(--display);font-weight:400;font-size:1.25rem;margin:16px 0 8px;color:var(--brand)}
   .mi-list{display:grid;gap:8px}
   @media(min-width:900px){.mi-list{grid-template-columns:1fr 1fr}}
@@ -318,6 +319,7 @@
     <div class="menu-tools">
       <div class="searchbox"><input id="itemSearch" type="search" placeholder="🔍 ابحث عن صنف…" oninput="renderItems()"></div>
       <a class="btn" href="menu.html" target="_blank">👁 كما يراه الزبون</a>
+      <button class="btn" onclick="editCategory()">＋ قسم جديد</button>
       <button class="btn primary" onclick="editItem()">＋ صنف جديد</button>
     </div>
     <div class="tabs" id="itemCatChips" style="margin-bottom:12px"></div>
@@ -326,7 +328,7 @@
     <div id="itemTable"></div>
     <input type="file" id="quickFile" accept="image/*" class="hidden" onchange="quickPhoto(this)">
     <details class="card more" style="margin-top:16px">
-      <summary>الأقسام (ترتيبها وإخفاؤها)</summary>
+      <summary>الأقسام (إضافة، ترتيب، إخفاء)</summary>
       <div class="row" style="margin:10px 0"><span class="spacer"></span><button class="btn sm primary" onclick="editCategory()">＋ قسم</button></div>
       <table id="catTable"></table>
     </details>
