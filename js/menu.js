@@ -12,6 +12,11 @@ const state = {
 
 function saveCart() { sessionStorage.setItem('cart', JSON.stringify(state.cart)); }
 function itemById(id) { return state.items.find(i => i.id == id); }
+// صور المشروبات المصممة بشعار غراوس: assets/img/menu/drinks/{id}.svg (قائمة أرقام أصناف المشروبات)
+// الأكلات والسويتات تبقى بصورها من قاعدة البيانات حتى يصوّرها المقهى بنفسه
+const DRINK_IMG_IDS = new Set([14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,32,33,34,36,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,80,81,82,83,84,85,90,91,92,93,94,106]);
+const imgSrc = i => DRINK_IMG_IDS.has(i.id) ? `assets/img/menu/drinks/${i.id}.svg` : (i.image_url || 'assets/img/mark.png');
+const imgFallback = `onerror="this.onerror=null;this.src='assets/img/mark.png';this.classList.add('mark')"`;
 // الأحجام: مفتاح السلة «رقم الصنف» أو «رقم الصنف:رقم الحجم»
 const hasSizes = it => Array.isArray(it?.sizes) && it.sizes.length > 0;
 const keyOf = (id, s) => s == null ? String(id) : id + ':' + s;
@@ -122,7 +127,7 @@ function renderFeatured() {
   document.getElementById('featBox').classList.toggle('hidden', !list.length);
   document.getElementById('featured').innerHTML = list.map(i => {
     const ctl = !state.settings.accepting_orders ? '' : qtyCtl(i);
-    return `<div class="fcard"><img src="${esc(i.image_url)}" alt="${esc(i.name)}" loading="lazy" onclick="openItem(${i.id})">${ctl}
+    return `<div class="fcard"><img src="${esc(imgSrc(i))}" alt="${esc(i.name)}" loading="lazy" onclick="openItem(${i.id})">${ctl}
       <div class="b" onclick="openItem(${i.id})"><div class="n">${esc(i.name)}</div><div class="p">${priceHTML(i)}</div></div></div>`;
   }).join('');
 }
@@ -230,7 +235,7 @@ function closeItem() { document.getElementById('itemModal').classList.add('hidde
 function renderSheet() {
   const it = itemById(sheet.id), unit = linePrice(keyOf(sheet.id, sheet.size));
   document.getElementById('itemSheet').innerHTML = `
-    ${it.image_url ? `<img class="sheet-img" src="${esc(it.image_url)}" alt="">` : '<img class="sheet-img mark" src="assets/img/mark.png" alt="">'}
+    <img class="sheet-img" src="${esc(imgSrc(it))}" alt="" ${imgFallback}>
     <h2>${esc(it.name)}</h2>${it.description ? `<p class="muted" style="margin:4px 0">${esc(it.description)}</p>` : ''}
     ${hasSizes(it) ? `<div class="size-pick" role="radiogroup" aria-label="الحجم">${it.sizes.map((z, k) => `<button type="button" role="radio" aria-checked="${k === sheet.size}" class="${k === sheet.size ? 'active' : ''}" onclick="sheetSize(${k})"><b>${esc(z.name)}</b><span class="num">${omr(z.price)}</span></button>`).join('')}</div>`
       : `<div class="price num" style="font-weight:800;color:var(--brand-2);font-size:1.1rem">${omr(it.price)}</div>`}
@@ -259,7 +264,7 @@ function refreshItem(id, added) {
 }
 
 function itemHTML(i) {
-  const img = i.image_url ? `<img src="${esc(i.image_url)}" alt="" loading="lazy">` : '<img class="mark" src="assets/img/mark.png" alt="">';
+  const img = `<img src="${esc(imgSrc(i))}" alt="" loading="lazy" ${imgFallback}>`;
   const ctl = !i.available ? '<span class="badge cancelled">نفد</span>'
     : !state.settings.accepting_orders ? ''
     : qtyCtl(i);
